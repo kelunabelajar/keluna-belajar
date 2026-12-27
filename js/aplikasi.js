@@ -1,0 +1,460 @@
+// Tampilan aplikasi: alur orang tua, layar anak, laporan, profil, dan pembuat soal AI.
+import { muatMentah, segarkan, susunBank, idTopik } from './data.js';
+import { bentuk, opsi, pasangan, periksa, kunciTampil, faseDari, TIPE } from './soal.js';
+import { pecah } from './csv.js';
+import * as M from './mesin.js';
+import * as S from './simpanan.js';
+import { esc, tangga, gambarSoal } from './gambar.js';
+import { lembar, lembarMenu } from './cetak.js';
+import * as R from './rencana.js';
+import { buatPermintaan, bacaBalasanAI, mintaServer } from './ai.js';
+
+const $ = q => document.querySelector(q);
+const layar = $('#layar');
+const dalamBingkai = (() => { try { return self !== top; } catch { return true; } })();
+let db = S.muat(), bank, mentah;
+let pilih = { kelas: 1, mapel: null, topikId: null, mode: 'bertahap', jumlah: 10 };
+let kerja = null, kertas = null, ai = { hasil: null, pesan: '' }, pasang = null;
+
+const profil = () => db.profil.find(p => p.id === db.aktif) || null;
+const profilAda = () => profil() || M.profilBaru('Anakku', pilih.kelas); // belum disimpan
+const simpan = () => { if (!S.simpan(db)) kabar('Progres tidak bisa disimpan di browser ini. Coba keluar dari mode penyamaran.'); };
+const acakSatu = d => d?.[Math.floor(Math.random() * d.length)] || '';
+const umpan = k => acakSatu(bank.umpan[k]);
+const infoLevel = n => bank.level.find(l => l.level === n);
+const bersih = t => t.replace(/\s*\[cek CP resmi\]/i, '');
+const tgl = t => { const [y, m, d] = String(t).split('-').map(Number); return d ? new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : t; };
+const tanggaTopik = (t, p) => tangga(M.levelTopik(t).map(infoLevel), M.levelAnak(p, t), !!p.penguasaan[t.id]?.tuntas, p.rencana?.target[t.id] || 0);
+const pastikanProfil = () => { let p = profil(); if (!p) { p = M.profilBaru('Anakku', pilih.kelas); db.profil.push(p); db.aktif = p.id; } return p; };
+
+let waktuKabar;
+function kabar(teks) { const k = $('#kabar'); k.textContent = teks; k.hidden = false; clearTimeout(waktuKabar); waktuKabar = setTimeout(() => { k.hidden = true; }, 5000); }
+function tanya(judul, isi, tombol) {
+  return new Promise(jawab => {
+    const d = $('#dialog');
+    d.innerHTML = `<form method="dialog"><h2>${esc(judul)}</h2><p>${esc(isi)}</p><div class="baris"><button value="tidak" class="tb-garis">Batal</button><button value="ya" class="tb-utama">${esc(tombol)}</button></div></form>`;
+    d.onclose = () => jawab(d.returnValue === 'ya');
+    d.returnValue = ''; d.showModal();
+  });
+}
+const menuju = h => { if (location.hash === '#' + h) gambar(); else location.hash = h; };
+
+/* ---------- Beranda: 3 langkah ---------- */
+const topikKelas = (kelas, mapel) => Object.values(bank.topik).filter(t => t.fase === faseDari(kelas) && (!mapel || t.mapel === mapel))
+  .sort((a, b) => (b.kelas === kelas) - (a.kelas === kelas) || a.kelas - b.kelas);
+function rapikanPilihan() {
+  const mapel = bank.mapel.filter(m => topikKelas(pilih.kelas, m.nama).length);
+  if (!mapel.some(m => m.nama === pilih.mapel)) pilih.mapel = mapel[0]?.nama;
+  const t = topikKelas(pilih.kelas, pilih.mapel);
+  if (!t.some(x => x.id === pilih.topikId)) pilih.topikId = t[0]?.id;
+  return { mapel, topik: t };
+}
+const MODE = [['bertahap', 'Latihan bertahap', 'Mulai dari level anak, naik sedikit demi sedikit, dengan petunjuk.'], ['tes', 'Tes awal', '3 sampai 5 soal untuk mencari level mulai yang pas.'], ['ulangan', 'Ulangan topik', 'Campuran semua level, tanpa petunjuk, untuk melihat yang sudah melekat.']];
+function beranda() {
+  const { mapel, topik } = rapikanPilihan(), p = profilAda(), t = bank.topik[pilih.topikId];
+  const ulang = profil() ? M.jatuhTempo(p, bank, M.hariIni()).length : 0;
+  const lanjut = db.sesi && profil()?.id === db.sesi.profilId ? db.sesi : null;
+  if (!t) return '<p class="isi">Belum ada soal aktif. Periksa bank soal di halaman periksa.html.</p>';
+  return `<section class="pita"><div class="isi pita-isi"><div><h1>Latihan apa hari ini, Ayah/Bunda?</h1><p>${profil() ? `Untuk <b>${esc(p.nama)}</b>. ` : ''}Pilih tiga hal di bawah, lalu mulai.</p><p class="pita-ket">${esc(t.nama)}: ${p.penguasaan[t.id] ? 'level anak saat ini' : 'mulai dari anak tangga pertama'}</p></div>${tanggaTopik(t, p)}</div></section>
+  <div class="isi">
+  ${lanjut ? `<div class="kotak-info"><p>Ada latihan yang belum selesai.</p><button class="tb-garis" data-aksi="lanjutkan">Lanjutkan latihan</button></div>` : ''}
+  ${ulang ? `<div class="kotak-info"><p><b>${ulang} soal siap diulang.</b> Mengulang sebentar membantu anak mengingat lebih lama.</p><button class="tb-garis" data-aksi="ingat">Ulang sekarang</button></div>` : ''}
+  ${kartuRencana()}
+  <section class="langkah"><h2><span>1</span>Kelas berapa?</h2><div class="kelas" role="group" aria-label="Kelas">${[1, 2, 3, 4, 5, 6].map(k => `<button data-aksi="kelas" data-n="${k}" aria-pressed="${k === pilih.kelas}">${k}</button>`).join('')}</div></section>
+  <section class="langkah"><h2><span>2</span>Mau berlatih apa?</h2><div class="mapel" role="group" aria-label="Mata pelajaran">${mapel.map(m => `<button data-aksi="mapel" data-n="${esc(m.nama)}" aria-pressed="${m.nama === pilih.mapel}" style="--w:${m.warna}">${esc(m.nama)}</button>`).join('')}</div>
+  <div class="daftar" role="group" aria-label="Topik">${topik.map(x => `<button class="kartu" data-aksi="topik" data-n="${esc(x.id)}" aria-pressed="${x.id === pilih.topikId}"><b>${esc(x.nama)}</b><span>${esc(x.deskripsi)}</span><small>Kelas ${x.kelas} · Kemampuan yang dilatih: ${esc(bersih(x.elemen))}</small></button>`).join('')}</div>
+  ${topik.some(x => x.kelas === pilih.kelas) ? '' : `<p class="catatan">Topik khusus kelas ${pilih.kelas} belum tersedia. Topik di atas masih satu tahap belajar dengan kelas ${pilih.kelas}. Tes awal membantu mencari level yang pas.</p>`}</section>
+  <section class="langkah"><h2><span>3</span>Bagaimana caranya?</h2><div class="daftar tiga" role="group" aria-label="Cara berlatih">${MODE.map(([k, n, d]) => `<button class="kartu" data-aksi="mode" data-n="${k}" aria-pressed="${k === pilih.mode}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>
+  ${pilih.mode === 'tes' ? '' : `<h3>Jumlah soal</h3><div class="kelas" role="group" aria-label="Jumlah soal">${bank.aturan.pilihanJumlah.map(j => `<button data-aksi="jumlah" data-n="${j}" aria-pressed="${j === pilih.jumlah}">${j}</button>`).join('')}</div>`}</section>
+  <div class="aksi-bawah"><button class="tb-utama" data-aksi="mulai">Kerjakan di layar</button><button class="tb-garis" data-aksi="cetak">Cetak</button></div></div>`;
+}
+
+/* ---------- Rencana: target, asesmen awal, jarak, menu ---------- */
+const TAHAP = [['target', 'Target'], ['asesmen', 'Asesmen awal'], ['jarak', 'Jarak'], ['menu', 'Menu']];
+const batangLevel = x => { // hijau: sudah dilewati, kuning: menuju target
+  const p = x.posisi ?? 0;
+  return `<div class="lv lv-${M.levelTopik(x.topik).length}">${M.levelTopik(x.topik).map(l => `<span class="${l <= p ? 'lv-lewat' : l <= x.target ? 'lv-tuju' : 'lv-nanti'}">${esc(infoLevel(l).nama)}</span>`).join('')}</div>`;
+};
+const hariBesar = t => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('id-ID', { weekday: 'long' }); };
+const tahapan = (kini, isi, judul, ket) => `<section class="pita"><div class="isi"><h1>${judul}</h1><p>${ket}</p></div><div class="tahap" role="navigation" aria-label="Tahap rencana">${TAHAP.map(([h, n]) => `<a href="#${h}" ${h === kini ? 'aria-current="step"' : ''}>${n}</a>`).join('')}</div></section><div class="isi">${isi}</div>`;
+const anakTangga = n => `${n} anak tangga lagi`;
+const menuItem = m => {
+  const p = profil(), t = bank.topik[m.topikId], l = infoLevel(M.levelAnak(p, t));
+  const utama = m.mode === 'ulangan' ? `${bank.aturan.soalMenu} soal campuran untuk menjaga ingatan` : `${bank.aturan.soalMenu} soal, mulai level ${l.nama}`;
+  return { ...m, topik: t, utama, kegiatan: t.saran[M.hariIni().split('-')[2] % Math.max(1, t.saran.length)] || '' };
+};
+const menuKini = () => { const p = profil(); return R.susunMenu(p, bank, M.hariIni()).filter(m => bank.topik[m.topikId]); };
+
+function kartuRencana() {
+  const p = profil();
+  if (!p?.rencana) return `<div class="kotak-info"><p><b>Ingin belajar dengan tujuan?</b> Tentukan target, lalu dapatkan menu belajar mingguan.</p><a class="tb-garis" href="#target">Buat rencana</a></div>`;
+  const m = menuKini().find(x => !x.selesai);
+  if (!m) return `<div class="kotak-info"><p>${R.jarakTopik(p, bank).some(x => x.posisi === null) ? '<b>Asesmen awal belum selesai.</b>' : '<b>Menu minggu ini sudah selesai.</b>'}</p><a class="tb-garis" href="#menu">Lihat menu</a></div>`;
+  return `<div class="kotak-info"><p><b>Menu berikutnya: ${esc(bank.topik[m.topikId].nama)}</b><br>${esc(menuItem(m).utama)}</p><button class="tb-utama" data-aksi="mulai-menu" data-n="${esc(m.topikId)}" data-m="${m.mode}">Mulai</button></div>`;
+}
+function halamanTarget() {
+  const p = profilAda(), r = p.rencana || R.rencanaBaru(bank, p.kelas, M.hariIni());
+  const seg = (nama, d, v, a) => `<h2>${nama}</h2><div class="kelas" role="group" aria-label="${nama}">${d.map(n => `<button data-aksi="${a}" data-n="${n}" aria-pressed="${n === v}">${n}</button>`).join('')}</div>`;
+  const kelas = profil() ? '' : `<h2>Kelas berapa?</h2><div class="kelas" role="group" aria-label="Kelas">${[1, 2, 3, 4, 5, 6].map(k => `<button data-aksi="kelas" data-n="${k}" aria-pressed="${k === pilih.kelas}">${k}</button>`).join('')}</div>`;
+  const satu = t => {
+    const v = r.target[t.id] ?? 0;
+    const cp = t.cp ? `<details class="cp"><summary>Sesuai kurikulum: ${esc(bersih(t.elemen))}, Fase ${t.fase}</summary><blockquote>${esc(t.cp)}</blockquote></details>` : `<p class="catatan">${esc(bersih(t.elemen))}</p>`;
+    return `<section class="target"><p class="target-mapel">${esc(t.mapel)} · kelas ${t.kelas}</p><h3>${esc(t.nama)}</h3><p>${esc(t.tujuan || t.deskripsi)}</p><div class="lv lv-${M.levelTopik(t).length}" role="group" aria-label="Target ${esc(t.nama)}">${M.levelTopik(t).map(l => `<button data-aksi="set-target" data-n="${esc(t.id)}" data-m="${l}" aria-pressed="${l === v}">${esc(infoLevel(l).nama)}</button>`).join('')}</div>${v ? `<button class="tb-teks" data-aksi="set-target" data-n="${esc(t.id)}" data-m="0">Lewati topik ini</button>` : '<p class="catatan">Dilewati. Ketuk level untuk memakainya.</p>'}${cp}</section>`;
+  };
+  // Topik kelas anak di atas. Topik lain dari fase yang sama dilipat, kecuali sudah dipilih.
+  const semua = R.topikRencana(bank, p.kelas), utama = semua.filter(t => t.kelas === p.kelas || r.target[t.id]), lain = semua.filter(t => !utama.includes(t));
+  const isi = utama.map(satu).join('');
+  const isiLain = lain.length ? `<details class="lainnya-topik"><summary>Topik lain di tahap belajar yang sama (${lain.length})</summary><div class="target-daftar">${lain.map(satu).join('')}</div></details>` : '';
+  return tahapan('target', `${kelas}<details class="arti"><summary>Arti setiap level</summary><ul>${bank.level.filter(l => l.kelas_minimal <= p.kelas).map(l => `<li><b>${esc(l.nama)}</b>: ${esc(l.arti.toLowerCase())}</li>`).join('')}</ul></details><div class="target-daftar">${isi || '<p>Belum ada topik untuk kelas ini.</p>'}</div>${isiLain}
+  ${seg('Selama berapa minggu?', bank.aturan.pilihanMinggu, r.minggu, 'set-minggu')}${seg('Berapa kali seminggu?', bank.aturan.pilihanSesi, r.kali, 'set-kali')}
+  <div class="aksi-bawah"><button class="tb-utama" data-aksi="simpan-target" ${Object.values(r.target).some(Boolean) ? '' : 'disabled'}>Lanjut ke asesmen awal</button></div>`, 'Mau sampai mana, Ayah/Bunda?', `Target ${profil() ? `<b>${esc(p.nama)}</b> ` : ''}sudah terisi. Ketuk level untuk mengubahnya.`);
+}
+const belumRencana = kini => tahapan(kini, '<p>Tentukan target dulu, supaya hasil asesmen bisa dibandingkan.</p><a class="tb-utama tautan" href="#target">Tentukan target</a>', 'Mulai dari target', 'Bagian ini terbuka setelah target dipilih.');
+function halamanAsesmen() {
+  const p = profil(); if (!p?.rencana) return belumRencana('asesmen');
+  const d = R.jarakTopik(p, bank), sisa = d.filter(x => x.posisi === null).length;
+  return tahapan('asesmen', `<ul class="anak-daftar">${d.map(x => `<li class="${x.posisi === null ? '' : 'beres'}"><div><b>${esc(x.topik.nama)}</b><span>${esc(x.topik.mapel)} · ${x.posisi === null ? `${bank.aturan.tesMin} sampai ${bank.aturan.tesMaks} soal` : `mulai dari level ${esc(infoLevel(M.levelAnak(p, x.topik)).nama)}`}</span></div><button class="${x.posisi === null ? 'tb-utama' : 'tb-teks'}" data-aksi="asesmen" data-n="${esc(x.topik.id)}">${x.posisi === null ? 'Mulai' : 'Ulangi'}</button></li>`).join('')}</ul><p class="catatan">Tidak perlu selesai hari ini. Anak boleh menjawab "Belum tahu", dan tidak ada nilai.</p>${sisa < d.length ? '<a class="tb-utama tautan" href="#jarak">Lihat jarak ke target</a>' : ''}`,
+  sisa ? `${sisa} topik menunggu asesmen awal` : 'Asesmen awal selesai', `Berikan layar ini kepada <b>${esc(p.nama)}</b> dan minta mencoba sendiri.`);
+}
+function halamanJarak() {
+  const p = profil(); if (!p?.rencana) return belumRencana('jarak');
+  const d = R.jarakTopik(p, bank), f = R.fokus(p, bank), ada = d.filter(x => x.posisi !== null), belum = d.filter(x => x.posisi === null);
+  if (!ada.length) return tahapan('jarak', '<a class="tb-utama tautan" href="#asesmen">Mulai asesmen awal</a>', 'Belum ada hasil untuk dibandingkan', 'Selesaikan asesmen awal minimal satu topik.');
+  return tahapan('jarak', `${f.length ? `<div class="jarak-utama"><div>${tanggaTopik(f[0].topik, p)}</div><div><h2>${esc(f[0].topik.nama)}</h2><p>Paling jauh dari target: ${anakTangga(f[0].jarak)}. Tunas menunjukkan tempat berlatih sekarang, bendera menunjukkan target.</p></div></div>` : ''}
+  <div class="target-daftar">${ada.map(x => `<section class="target"><h3>${esc(x.topik.nama)}</h3><p>${x.jarak ? `${anakTangga(x.jarak)} menuju ${esc(infoLevel(x.target).nama)}.` : 'Target tercapai. Cukup diulang sesekali.'}</p>${batangLevel(x)}</section>`).join('')}</div><p class="catatan">Hijau: sudah dilewati. Kuning: yang akan dilatih.</p>
+  ${belum.length ? `<p>Belum asesmen awal: ${belum.map(x => esc(x.topik.nama)).join(', ')}. <a href="#asesmen">Lanjutkan asesmen</a></p>` : ''}<div class="baris"><a class="tb-utama tautan" href="#menu">Lihat menu belajar</a><a class="tb-garis tautan" href="#target">Ubah target</a></div>`,
+  f.length ? `${f.length} topik menuju target` : belum.length ? 'Topik yang sudah dicoba mencapai target' : 'Semua target sudah tercapai', `Hasil asesmen dan latihan <b>${esc(p.nama)}</b> dibandingkan dengan target.`);
+}
+function halamanMenu() {
+  const p = profil(); if (!p?.rencana) return belumRencana('menu');
+  const m = menuKini(), w = R.waktu(p, bank, M.hariIni()), f = R.fokus(p, bank), belum = R.jarakTopik(p, bank).filter(x => x.posisi === null).length;
+  const info = !f.length ? '' : `<div class="kotak-info ${w.cukup ? 'cukup' : ''}"><p>${w.cukup ? `<b>Waktunya cukup.</b> Perlu sekitar ${w.perlu} sesi lagi, tersedia ${w.tersedia} sesi.` : w.habis ? '<b>Waktu rencana sudah berakhir.</b> Mulai periode baru untuk melanjutkan. Hasil belajar tetap tersimpan.' : `<b>Waktunya kurang.</b> Perlu sekitar ${w.perlu} sesi lagi, tersedia ${w.tersedia} sesi. Pilih yang paling pas:`}</p>${w.cukup ? '' : `<div class="baris">${w.habis ? '<button class="tb-garis" data-aksi="periode-baru">Mulai periode baru</button>' : `${w.saranMinggu ? `<button class="tb-garis" data-aksi="tambah-waktu" data-n="${w.saranMinggu}">Jadikan ${w.saranMinggu} minggu</button>` : ''}<button class="tb-garis" data-aksi="turunkan" data-n="${esc(f[0].topik.id)}">Turunkan target ${esc(f[0].topik.nama)}</button>`}</div>`}</div>`;
+  const lain = f.filter(x => !m.some(i => i.topikId === x.topik.id));
+  return tahapan('menu', `${info}${belum ? `<p>${belum} topik belum masuk menu karena belum asesmen awal. <a href="#asesmen">Lanjutkan asesmen</a></p>` : ''}
+  ${m.length ? `<ol class="menu-hari">${m.map(menuItem).map(i => `<li class="${i.selesai ? 'beres' : ''}"><b>${hariBesar(i.hari)}</b><div><h3>${esc(i.topik.nama)}</h3><p>${i.selesai ? 'Selesai. Terima kasih sudah berlatih!' : esc(i.utama) + '.'}</p>${i.kegiatan ? `<p>Di rumah: ${esc(i.kegiatan)}</p>` : ''}</div>${i.selesai ? '<span class="cap">Selesai</span>' : `<button class="tb-garis" data-aksi="mulai-menu" data-n="${esc(i.topikId)}" data-m="${i.mode}">Mulai</button>`}</li>`).join('')}</ol><p class="catatan">Hari hanya saran dan boleh digeser. Soal lama yang belum tepat otomatis muncul di awal latihan.</p>` : '<p>Menu muncul setelah asesmen awal minimal satu topik.</p>'}
+  ${lain.length ? `<p>Menyusul setelahnya: ${lain.map(x => esc(x.topik.nama)).join(', ')}.</p>` : ''}<div class="baris">${m.length ? '<button class="tb-garis" data-aksi="cetak-menu">Cetak menu</button>' : ''}<a class="tb-teks" href="#target">Ubah target</a></div>`,
+  f.length || belum ? 'Menu belajar minggu ini' : 'Semua target sudah tercapai', w.habis ? `Rencana ${p.rencana.minggu} minggu untuk <b>${esc(p.nama)}</b>.` : `Minggu ke-${w.mingguKe} dari ${p.rencana.minggu} untuk <b>${esc(p.nama)}</b>, disusun dari jarak ke target.`);
+}
+function tombolSetelahAsesmen(p) {
+  if (db.sesi.mode !== 'tes') return '<button class="tb-utama" data-aksi="selesai" data-n="menu">Selesai</button>';
+  const b = R.jarakTopik(p, bank).find(x => x.posisi === null);
+  return `${b ? `<button class="tb-utama" data-aksi="asesmen" data-n="${esc(b.topik.id)}">Lanjut: ${esc(b.topik.nama)}</button>` : ''}<button class="${b ? 'tb-garis' : 'tb-utama'}" data-aksi="selesai" data-n="jarak">${b ? 'Cukup dulu' : 'Lihat jarak ke target'}</button>`;
+}
+function ubahRencana(fn) { const p = pastikanProfil(); p.rencana ??= R.rencanaBaru(bank, p.kelas, M.hariIni()); fn(p.rencana, p); R.susunMenu(p, bank, M.hariIni()); simpan(); gambar(); }
+
+/* ---------- Layar anak ---------- */
+function mulai(opsiSesi) {
+  const p = pastikanProfil();
+  const sesi = M.buatSesi({ bank, profil: p, hari: M.hariIni(), ...opsiSesi });
+  sesi.dariRencana = !!opsiSesi.dariRencana;
+  if (sesi.selesai) return kabar('Belum ada soal untuk pilihan ini.');
+  db.sesi = sesi; simpan(); siapkan(); menuju('latihan');
+}
+function siapkan() {
+  const kini = M.sekarang(db.sesi);
+  if (!kini) return;
+  const s = bank.soal[kini.id], b = bentuk(s);
+  let chip = b === 'pilih' ? opsi(s) : b === 'jodoh' ? pasangan(s).map(x => x[1]) : b === 'urut' ? pecah(s.jawaban) : [];
+  const asli = chip.join('|');
+  if (s.tipe_soal !== 'benar_salah') chip = M.acak(chip);
+  if (b === 'urut' && chip.join('|') === asli) chip = [...chip.slice(1), chip[0]];
+  const bebas = db.sesi.mode === 'tes' || db.sesi.mode === 'ulangan';
+  kerja = { s, b, chip, jenis: kini.jenis, jawab: b === 'pilih' || b === 'isian' ? '' : chip.map(() => null), kunci: chip.map(() => false), coret: [], bantuan: 0, coba: 0, polos: bebas, tahap: 'jawab', pesan: '',
+    maks: bebas ? 1 : b === 'pilih' ? Math.min(bank.aturan.maksCoba, Math.max(1, chip.length - 1)) : bank.aturan.maksCoba };
+}
+const contohUntuk = s => bank.topik[s.topikId]?.contoh[s.level] || '';
+function latihan() {
+  const x = db.sesi;
+  if (kerja?.tahap === 'kejadian') return layarKejadian();
+  if (!x || !kerja) return null;
+  if (kerja.tahap === 'ringkas') return ringkasan();
+  const { s } = kerja, l = infoLevel(s.level), selesai = kerja.tahap === 'hasil';
+  const utama = x.hasil.filter(h => h.jenis === 'utama').length, total = x.mode === 'tes' ? bank.aturan.tesMaks : x.mode === 'ingat' ? x.hasil.length + x.ingat.length + (selesai ? 0 : 0) : x.mode === 'ulangan' ? x.set.length : x.jumlah;
+  const nomor = x.mode === 'ingat' ? x.hasil.length + (selesai ? 0 : 1) : utama + (selesai || kerja.jenis === 'ingat' ? 0 : 1);
+  const bantuan = [s.petunjuk_1, s.petunjuk_2, contohUntuk(s)].filter(Boolean), nama = ['Petunjuk 1', 'Petunjuk 2', 'Contoh serupa'];
+  const warm = kerja.jenis === 'ingat' && x.mode !== 'ingat';
+  return `<div class="anak"><header class="anak-atas"><button class="tb-ikon" data-aksi="keluar" aria-label="Berhenti dulu">✕</button><div class="maju"><div class="maju-isi" style="width:${Math.min(100, (100 * (utama + (x.mode === 'ingat' ? x.hasil.length : 0))) / Math.max(1, total))}%"></div></div><span class="maju-teks">${warm ? 'Ingat lagi' : `${Math.max(1, nomor)}${x.mode === 'tes' ? '' : ` / ${total}`}`}</span></header>
+  <main class="soal" id="soal" tabindex="-1"><p class="soal-level">${warm ? 'Pemanasan ingatan' : x.mode === 'tes' ? 'Tes awal' : esc(l.nama)}${'speechSynthesis' in window ? '<button class="tb-suara" data-aksi="bacakan">Bacakan</button>' : ''}</p>
+  ${s.cerita ? `<p class="cerita">${esc(s.cerita)}</p>` : ''}${gambarSoal(s.gambar)}<h1 class="tanya">${esc(s.pertanyaan)}</h1>
+  ${isianJawaban(selesai)}
+  ${!kerja.polos && kerja.bantuan ? `<div class="bantuan">${bantuan.slice(0, kerja.bantuan).map((t, i) => `<p><b>${nama[i]}.</b> ${esc(t)}</p>`).join('')}</div>` : ''}
+  </main>
+  <footer class="anak-bawah" id="umpan" aria-live="polite">${selesai ? `<div class="hasil ${kerja.polos ? 'netral' : kerja.benar ? 'tepat' : 'belum'}"><p><b>${esc(kerja.pesan)}</b></p>${kerja.polos ? '' : `${kerja.benar ? '' : `<p>Jawaban: <b>${esc(kunciTampil(s))}</b></p>`}<p>${esc(s.pembahasan)}</p>`}</div><button class="tb-utama" data-aksi="lanjut">Lanjut</button>`
+    : `${kerja.pesan ? `<div class="hasil belum"><p><b>${esc(kerja.pesan)}</b></p></div>` : ''}<div class="baris">${kerja.polos ? `<button class="tb-garis" data-aksi="belum-tahu">Belum tahu</button>` : kerja.bantuan < bantuan.length ? `<button class="tb-garis" data-aksi="bantu">${['Minta petunjuk', 'Petunjuk lagi', 'Lihat contoh'][kerja.bantuan]}</button>` : `<button class="tb-garis" data-aksi="buka">Lihat pembahasan</button>`}<button class="tb-utama" data-aksi="periksa" ${siapDiperiksa() ? '' : 'disabled'}>${kerja.polos ? 'Simpan jawaban' : 'Periksa'}</button></div>`}</footer></div>`;
+}
+const siapDiperiksa = () => (Array.isArray(kerja.jawab) ? kerja.jawab.every(Boolean) : kerja.jawab.trim() !== '');
+function isianJawaban(selesai) {
+  const { s, b, chip } = kerja, mati = selesai ? 'disabled' : '';
+  if (b === 'pilih') return `<div class="opsi" role="group" aria-label="Pilihan jawaban">${chip.map((o, i) => {
+    const kelas = selesai && !kerja.polos && o === s.jawaban ? 'o-tepat' : kerja.coret.includes(o) ? 'o-coret' : '';
+    return `<button data-aksi="opsi" data-n="${i}" class="${kelas}" aria-pressed="${o === kerja.jawab}" ${mati || (kerja.coret.includes(o) ? 'disabled' : '')}>${esc(o)}</button>`;
+  }).join('')}</div>`;
+  if (b === 'isian') return `<label class="isian">Tulis jawabanmu<input id="jawaban" autocomplete="off" autocapitalize="off" spellcheck="false" ${/^\d+$/.test(pecah(s.jawaban)[0]) ? 'inputmode="numeric"' : ''} value="${esc(kerja.jawab)}" ${mati}></label>`;
+  const kiri = b === 'jodoh' ? pasangan(s).map(x => x[0]) : chip.map((_, i) => String(i + 1)), aktif = kerja.jawab.findIndex(x => !x);
+  const sisa = chip.filter(c => !kerja.jawab.includes(c));
+  return `<p class="cara">${b === 'jodoh' ? 'Ketuk jawaban di bawah untuk mengisi kotak.' : 'Ketuk satu per satu sesuai urutannya.'}</p><ol class="kotak ${b}">${kiri.map((k, i) => `<li class="${i === aktif ? 'aktif' : ''}"><span>${esc(k)}</span><button data-aksi="lepas" data-n="${i}" class="${kerja.kunci[i] ? 'o-tepat' : ''}" ${mati || kerja.kunci[i] || !kerja.jawab[i] ? 'disabled' : ''} aria-label="${kerja.jawab[i] ? `${esc(k)}: ${esc(kerja.jawab[i])}. Ketuk untuk mengeluarkan` : `${esc(k)}: masih kosong`}">${esc(kerja.jawab[i] || '')}</button></li>`).join('')}</ol>
+  <div class="chip">${sisa.map(c => `<button data-aksi="isi" data-n="${chip.indexOf(c)}" ${mati}>${esc(c)}</button>`).join('')}</div>`;
+}
+function selesaikan(benar, dibuka = false) {
+  const mandiri = benar && !dibuka && kerja.coba === 1 && kerja.bantuan <= bank.aturan.bantuanMandiri;
+  kerja.benar = benar; kerja.tahap = 'hasil';
+  kerja.pesan = kerja.polos ? umpan('jawaban_dicatat') : !benar ? umpan('lihat_pembahasan') : kerja.coba === 1 && !kerja.bantuan ? umpan('benar_langsung') : umpan('benar_setelah_mencoba');
+  kerja.kejadian = M.catat(db.sesi, { mandiri }, { bank, profil: profil(), hari: M.hariIni() });
+  if (db.sesi.selesai) { M.tutupSesi(db.sesi, profil(), bank, M.hariIni()); R.tandaiSelesai(profil(), bank, db.sesi, M.hariIni()); }
+  simpan(); gambar(); $('#umpan')?.querySelector('[data-aksi=lanjut]')?.focus({ preventScroll: true });
+}
+function periksaJawaban() {
+  const { s, b } = kerja, benar = periksa(s, kerja.jawab);
+  kerja.coba++;
+  if (benar || kerja.coba >= kerja.maks) return selesaikan(benar);
+  // Belum tepat: coret pilihan, simpan bagian yang sudah tepat, lalu buka petunjuk berikutnya
+  if (b === 'pilih') { kerja.coret.push(kerja.jawab); kerja.jawab = ''; }
+  if (Array.isArray(kerja.jawab)) {
+    const kunci = b === 'jodoh' ? pasangan(s).map(x => x[1]) : pecah(s.jawaban);
+    kerja.jawab = kerja.jawab.map((j, i) => { kerja.kunci[i] = j === kunci[i]; return kerja.kunci[i] ? j : null; });
+  }
+  kerja.bantuan = Math.min(3, kerja.bantuan + 1);
+  kerja.pesan = umpan('belum_tepat'); gambar();
+}
+function layarKejadian() {
+  const k = kerja.kejadian, t = bank.topik[db.sesi.topikId];
+  const [kunci, judul] = { naik: ['naik_level', `Naik ke ${infoLevel(db.sesi.level).nama}`], penguatan: ['penguatan', 'Kita kuatkan dulu'], turun: ['kembali_menguatkan', 'Kuatkan dasarnya'], tuntas: ['tuntas', 'Sampai di puncak!'] }[k];
+  kerja.pesan ||= umpan(kunci);
+  return `<div class="anak jeda"><main class="soal" id="soal" tabindex="-1">${tanggaTopik(t, profil())}<h1>${esc(judul)}</h1><p>${esc(kerja.pesan)}</p><button class="tb-utama" data-aksi="lanjut">${db.sesi.selesai ? 'Lihat hasil' : 'Lanjut'}</button></main></div>`;
+}
+function lanjut() {
+  const x = db.sesi, k = kerja.kejadian;
+  if (kerja.tahap === 'hasil' && k) { kerja = { tahap: 'kejadian', kejadian: k, pesan: '' }; return gambar(); }
+  if (x.selesai) { kerja = { tahap: 'ringkas', pesan: umpan('selesai') }; return gambar(); }
+  siapkan(); gambar(); $('#soal')?.focus({ preventScroll: true });
+}
+function ringkasan() {
+  const x = db.sesi, p = profil(), t = bank.topik[x.topikId], belum = [...new Set(x.hasil.filter(h => !h.mandiri).map(h => h.id))], mandiri = x.hasil.length - x.hasil.filter(h => !h.mandiri).length;
+  const saran = t?.saran[0];
+  return `<div class="anak jeda"><main class="soal" id="soal" tabindex="-1">${t ? tanggaTopik(t, p) : ''}<h1>${esc(kerja.pesan)}</h1>
+  <p>${x.mode === 'tes' ? `Kita mulai dari anak tangga <b>${esc(infoLevel(M.levelAnak(p, t)).nama)}</b>.` : `Kamu mengerjakan <b>${x.hasil.length} soal</b>.${belum.length ? ` ${belum.length} soal akan kita coba lagi lain waktu.` : ''}`}</p>
+  <div class="baris tengah">${x.dariRencana ? tombolSetelahAsesmen(p) : `<button class="tb-utama" data-aksi="${x.mode === 'tes' ? 'latih-lagi' : 'selesai'}">${x.mode === 'tes' ? 'Mulai latihan' : 'Selesai'}</button>${x.mode === 'tes' ? '<button class="tb-garis" data-aksi="selesai">Nanti saja</button>' : ''}`}</div>
+  <details class="untuk-ortu"><summary>Untuk Ayah/Bunda</summary><p>${mandiri} dari ${x.hasil.length} soal dijawab tepat secara mandiri. "Mandiri" berarti tepat pada percobaan pertama.</p>
+  ${belum.length && x.mode !== 'tes' ? `<h2>Bahas bersama</h2><ul>${belum.map(id => { const s = bank.soal[id]; return `<li>${s.cerita ? esc(s.cerita) + ' ' : ''}<b>${esc(s.pertanyaan)}</b><br>Jawaban: ${esc(kunciTampil(s))}<br>${esc(s.pembahasan)}</li>`; }).join('')}</ul>` : ''}${saran ? `<h2>Kegiatan di rumah</h2><p>${esc(saran)}</p>` : ''}</details></main></div>`;
+}
+// Membacakan soal. Kata di antara tanda “ ” pada mapel Bahasa Inggris dibaca dengan suara Inggris.
+function bacakan() {
+  const { s, b, chip } = kerja, inggris = bank.mapel.find(m => m.nama === s.mapel)?.bahasa_suara === 'en';
+  const teks = [s.cerita, s.pertanyaan.replace(/\.\.\./g, ' titik-titik '), ...(b === 'pilih' ? chip : [])].filter(Boolean).join('. ');
+  speechSynthesis.cancel();
+  for (const bagian of inggris ? teks.split(/(“[^”]*”)/) : [teks]) {
+    if (!bagian.replace(/[\s.,“”]/g, '')) continue;
+    const u = new SpeechSynthesisUtterance(bagian.replace(/[“”]/g, '')); u.lang = bagian.startsWith('“') && inggris ? 'en-US' : 'id-ID'; u.rate = 0.9; speechSynthesis.speak(u);
+  }
+}
+
+/* ---------- Lembar cetak ---------- */
+function buatKertas() {
+  const p = profilAda();
+  kertas = { ids: M.susunLembar({ ...pilih, bank, profil: p }), topikId: pilih.topikId, mode: pilih.mode, nama: profil() && p.nama !== 'Anakku' ? p.nama : '', petunjuk: kertas?.petunjuk || false };
+  kertas.html = lembar({ ...kertas, bank, topik: bank.topik[kertas.topikId] });
+}
+const cetak = () => kertas && `<div class="isi alat-cetak"><button class="tb-teks" data-aksi="ke-beranda">← Kembali</button><h1>${kertas.menu ? 'Menu siap cetak' : 'Lembar kerja siap cetak'}</h1><p>${kertas.menu ? '' : 'Kunci jawaban ada di halaman terpisah. '}Untuk menyimpan PDF, pilih <b>Simpan sebagai PDF</b> di jendela cetak.</p>${dalamBingkai ? '<p class="catatan">Ini versi pratinjau, jadi tombol cetak mungkin tidak berfungsi. Di alamat web Anda sendiri, tombol ini bekerja seperti biasa.</p>' : ''}${kertas.menu ? '' : `<label class="centang"><input type="checkbox" id="pakai-petunjuk" ${kertas.petunjuk ? 'checked' : ''}> Sertakan petunjuk di setiap soal</label>`}<div class="baris"><button class="tb-utama" data-aksi="print">Cetak atau simpan PDF</button>${kertas.menu ? '' : '<button class="tb-garis" data-aksi="acak-kertas">Ganti soal</button>'}</div></div>${kertas.html}`;
+
+/* ---------- Laporan ---------- */
+function halamanLaporan() {
+  const p = profil();
+  const kosong = `<div class="isi"><h1>Laporan belajar</h1><p>Laporan muncul setelah anak mengerjakan latihan pertama di layar.</p><button class="tb-utama" data-aksi="ke-beranda">Buat latihan</button></div>`;
+  if (!p) return kosong;
+  const l = M.laporan(p, bank), minggu = M.tambahHari(M.hariIni(), -6), baru = p.riwayat.filter(r => r.hari >= minggu);
+  if (!l.dikuasai.length && !l.diulang.length && !l.dilatih.length) return kosong.replace('Laporan belajar', `Laporan belajar ${esc(p.nama)}`);
+  const kartu = (x, jenis) => {
+    const fokus = Object.entries(x.perLevel).sort((a, b) => b[1] - a[1])[0], lv = infoLevel(fokus ? +fokus[0] : x.level);
+    return `<article class="lap"><div class="lap-tangga">${tangga(M.levelTopik(x.topik).map(infoLevel), x.level, x.tuntas, x.target)}</div><div><h3>${esc(x.topik.nama)}</h3><p>${esc(x.topik.mapel)} · Kelas ${x.topik.kelas}</p>
+    <p>${jenis === 'diulang' ? `${x.belum} soal belum tepat, terutama di level <b>${esc(lv.nama)}</b>.` : x.tuntas ? 'Semua level sudah dilewati.' : `Sekarang berlatih di level <b>${esc(infoLevel(x.level).nama)}</b>: ${esc(infoLevel(x.level).arti.toLowerCase())}.${x.target ? ` Target: <b>${esc(infoLevel(x.target)?.nama)}</b>.` : ''}`}${jenis !== 'diulang' && x.belum ? ` ${x.belum} soal akan muncul lagi.` : ''}</p>
+    ${jenis === 'dikuasai' ? '' : `<p><b>Yang bisa Ayah/Bunda lakukan:</b> ${esc(lv.saran_pendampingan)}</p>`}${x.topik.saran.length ? `<ul>${x.topik.saran.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+    <button class="tb-garis" data-aksi="latih" data-n="${esc(x.topik.id)}">Latih topik ini</button></div></article>`;
+  };
+  const bagian = (judul, d, jenis, ket) => (d.length ? `<section><h2>${judul}</h2><p>${ket}</p>${d.map(x => kartu(x, jenis)).join('')}</section>` : '');
+  return `<div class="isi laporan"><h1>Laporan belajar ${esc(p.nama)}</h1><p>7 hari terakhir: ${baru.length} kali latihan, ${baru.reduce((n, r) => n + r.dijawab, 0)} soal dikerjakan.</p>
+  ${bagian('Perlu diulang', l.diulang, 'diulang', 'Soal di topik ini akan muncul lagi dengan jarak waktu, supaya lebih melekat.')}${bagian('Sedang dilatih', l.dilatih, 'dilatih', 'Anak sedang naik tangga di topik ini.')}${bagian('Sudah dikuasai', l.dikuasai, 'dikuasai', 'Ulangi sesekali supaya tetap ingat.')}
+  <p class="catatan">Laporan ini hanya menggambarkan latihan di aplikasi ini. Untuk penilaian belajar, bicarakan dengan guru di sekolah.</p></div>`;
+}
+
+/* ---------- Profil anak ---------- */
+let ubahId = null;
+function halamanAnak() {
+  const u = db.profil.find(p => p.id === ubahId);
+  return `<div class="isi"><h1>Profil anak</h1><p>Setiap anak punya level dan laporan sendiri. Data hanya tersimpan di perangkat ini.</p>
+  <ul class="anak-daftar">${db.profil.map(p => `<li class="${p.id === db.aktif ? 'dipakai' : ''}"><div><b>${esc(p.nama)}</b><span>Kelas ${p.kelas}${p.id === db.aktif ? ' · sedang dipakai' : ''}</span></div><div class="baris">${p.id === db.aktif ? '' : `<button class="tb-garis" data-aksi="pakai" data-n="${esc(p.id)}">Pakai</button>`}<button class="tb-teks" data-aksi="ubah" data-n="${esc(p.id)}">Ubah</button><button class="tb-teks" data-aksi="hapus" data-n="${esc(p.id)}">Hapus</button></div></li>`).join('')}</ul>
+  <form id="form-anak" class="form"><h2>${u ? `Ubah profil ${esc(u.nama)}` : 'Tambah anak'}</h2><label>Nama panggilan<input id="nama-anak" required maxlength="30" autocomplete="off" value="${esc(u?.nama || '')}"></label><label>Kelas<select id="kelas-anak">${[1, 2, 3, 4, 5, 6].map(k => `<option ${k === (u?.kelas ?? pilih.kelas) ? 'selected' : ''}>${k}</option>`).join('')}</select></label><button class="tb-utama">${u ? 'Simpan perubahan' : 'Tambah anak'}</button></form>
+  <section class="form"><h2>Pindahkan progres ke perangkat lain</h2><p>Unduh file progres di sini, kirim ke perangkat lain, lalu buka file itu di halaman ini. File berisi nama panggilan anak, jadi simpan baik-baik.</p><div class="baris"><button class="tb-garis" data-aksi="ekspor" ${db.profil.length ? '' : 'disabled'}>Unduh progres</button><button class="tb-garis" data-aksi="salin-progres" ${db.profil.length ? '' : 'disabled'}>Salin sebagai teks</button></div>
+  <label>Buka file progres<input type="file" id="file-progres" accept=".json,application/json"></label><label>Atau tempel teks progres<textarea id="teks-progres" rows="3"></textarea></label><button class="tb-garis" data-aksi="impor-teks">Masukkan progres</button></section></div>`;
+}
+async function impor(teks) {
+  let baru; try { baru = S.rapikanData(JSON.parse(teks)); } catch { baru = null; }
+  if (!baru?.profil.length) return kabar('File atau teks ini bukan progres dari aplikasi ini.');
+  const sama = baru.profil.filter(p => db.profil.some(q => q.id === p.id)).map(p => p.nama);
+  if (sama.length && !(await tanya('Ganti progres yang ada?', `Progres ${sama.join(' dan ')} di perangkat ini akan diganti dengan yang baru dimasukkan.`, 'Ganti progres'))) return;
+  db = S.gabung(db, baru); kerja = null; bangunBank(); simpan(); gambar(); kabar(`Progres ${baru.profil.map(p => p.nama).join(', ')} sudah masuk.`);
+}
+
+/* ---------- Pembuat soal AI ---------- */
+let aiForm = null;
+function dataAI() {
+  const t = bank.topik[aiForm.topik], l = infoLevel(+aiForm.level), nama = aiForm.topik === 'lain' ? aiForm.lain.trim() : t?.nama;
+  return { kelas: aiForm.topik === 'lain' ? +aiForm.kelas : t.kelas, fase: faseDari(aiForm.topik === 'lain' ? +aiForm.kelas : t.kelas), mapel: aiForm.mapel, topik: nama, elemen: t?.elemen, level: l.level, nama_level: l.nama, arti_level: l.arti.toLowerCase(), bloom: l.tingkat_bloom, jumlah: +aiForm.jumlah };
+}
+function halamanAI() {
+  aiForm ??= { kelas: pilih.kelas, mapel: pilih.mapel, topik: pilih.topikId, lain: '', level: 1, jumlah: 5, permintaan: '', balasan: '', kode: '' };
+  const f = aiForm, mapel = bank.mapel.filter(m => +f.kelas >= +m.kelas_dari && +f.kelas <= +m.kelas_sampai);
+  if (!mapel.some(m => m.nama === f.mapel)) f.mapel = mapel[0].nama;
+  const topik = topikKelas(+f.kelas, f.mapel);
+  if (f.topik !== 'lain' && !topik.some(t => t.id === f.topik)) f.topik = topik[0]?.id || 'lain';
+  const level = bank.level.filter(l => l.kelas_minimal <= +f.kelas);
+  if (!level.some(l => l.level === +f.level)) f.level = level[0].level;
+  const pil = (id, d, v) => `<select id="${id}" data-ai="${id.slice(3)}">${d.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+  return `<div class="isi"><h1>Buat soal baru dengan AI</h1><p>Pilihan tambahan. Aplikasi tetap berjalan penuh tanpa ini. Data anak tidak ikut dikirim.</p>
+  <div class="form dua"><label>Kelas${pil('ai-kelas', [1, 2, 3, 4, 5, 6].map(k => [k, k]), f.kelas)}</label><label>Mata pelajaran${pil('ai-mapel', mapel.map(m => [m.nama, m.nama]), f.mapel)}</label><label>Topik${pil('ai-topik', [...topik.map(t => [t.id, `${t.nama} (kelas ${t.kelas})`]), ['lain', 'Topik lain...']], f.topik)}</label>${f.topik === 'lain' ? `<label>Tulis topiknya<input id="ai-lain" data-ai="lain" maxlength="80" value="${esc(f.lain)}"></label>` : ''}<label>Level${pil('ai-level', level.map(l => [l.level, `${l.nama}: ${l.arti.toLowerCase()}`]), f.level)}</label><label>Jumlah${pil('ai-jumlah', [3, 5, 10].map(k => [k, `${k} soal`]), f.jumlah)}</label></div>
+  ${bank.aturan.alamatAI ? `<section class="form"><h2>Buat otomatis</h2><label>Kode akses (jika ada)<input id="ai-kode" data-ai="kode" type="password" autocomplete="off" value="${esc(f.kode)}"></label><button class="tb-utama" data-aksi="ai-server">Buat soal</button></section>` : ''}
+  <section class="form"><h2>Lewat aplikasi AI yang biasa Ayah/Bunda pakai</h2><ol class="urutan"><li>Salin permintaan ini.<div><button class="tb-utama" data-aksi="ai-salin">Salin permintaan</button></div>${f.permintaan ? `<textarea id="ai-permintaan" rows="5" readonly>${esc(f.permintaan)}</textarea>` : ''}</li><li>Buka aplikasi AI, tempel, lalu kirim.</li><li>Salin seluruh jawabannya dan tempel di sini.<textarea id="ai-balasan" data-ai="balasan" rows="5" aria-label="Balasan AI">${esc(f.balasan)}</textarea><div><button class="tb-utama" data-aksi="ai-baca">Periksa soal</button></div></li></ol></section>
+  ${ai.pesan ? `<p class="kotak-info" role="status">${esc(ai.pesan)}</p>` : ''}
+  ${ai.hasil ? `<section><h2>Baca dulu sebelum disimpan</h2><p>AI bisa keliru. Hapus centang pada soal yang kunci jawabannya kurang tepat.</p><ul class="tinjau">${ai.hasil.map((h, i) => `<li><label class="centang"><input type="checkbox" data-tinjau="${i}" ${h.masalah.length ? 'disabled' : h.pakai ? 'checked' : ''}> <span><b>${esc(h.soal.pertanyaan)}</b></span></label>${h.soal.cerita ? `<p>${esc(h.soal.cerita)}</p>` : ''}${h.soal.pilihan ? `<p>Pilihan: ${esc(h.soal.pilihan)}</p>` : ''}<p>Jawaban: ${esc(TIPE[h.soal.tipe_soal] ? kunciTampil(h.soal) : h.soal.jawaban)}</p><p>${esc(h.soal.pembahasan)}</p>${h.masalah.length ? `<p class="galat">Tidak bisa dipakai: ${esc(h.masalah.join(' '))}</p>` : ''}</li>`).join('')}</ul><button class="tb-utama" data-aksi="ai-simpan">Simpan soal yang dicentang</button></section>` : ''}
+  ${db.soalAI.length ? `<section class="form"><h2>Soal AI tersimpan di perangkat ini (${db.soalAI.length})</h2><ul class="tinjau">${db.soalAI.map(s => `<li><p><b>${esc(s.pertanyaan)}</b><br>${esc(s.topik)} · Level ${esc(s.level)}</p><button class="tb-teks" data-aksi="ai-hapus" data-n="${esc(s.id)}">Hapus soal ini</button></li>`).join('')}</ul></section>` : ''}</div>`;
+}
+function bacaHasil(teks, d) {
+  ai.hasil = bacaBalasanAI(teks, d).map(h => ({ ...h, pakai: !h.masalah.length }));
+  const rusak = ai.hasil.filter(h => h.masalah.length).length;
+  ai.pesan = `${ai.hasil.length} soal terbaca${rusak ? `, ${rusak} tidak sesuai aturan` : ''}.`;
+}
+async function aksiAI(a) {
+  try {
+    if (a !== 'ai-simpan' && !dataAI().topik) throw new Error('Tulis dulu nama topiknya.');
+    if (a === 'ai-salin') { aiForm.permintaan = await buatPermintaan(dataAI()); gambar(); await salin(aiForm.permintaan, 'Permintaan sudah disalin. Tempel di aplikasi AI.', '#ai-permintaan'); return; }
+    if (a === 'ai-baca') bacaHasil(aiForm.balasan, dataAI());
+    if (a === 'ai-server') { ai = { hasil: null, pesan: 'Sedang membuat soal. Biasanya perlu sekitar satu menit.' }; gambar(); bacaHasil(await mintaServer(bank.aturan.alamatAI, dataAI(), aiForm.kode), dataAI()); }
+    if (a === 'ai-simpan') {
+      const baru = ai.hasil.filter(h => h.pakai && !h.masalah.length).map(h => h.soal);
+      if (!baru.length) throw new Error('Centang minimal satu soal.');
+      db.soalAI.push(...baru); simpan(); bangunBank(); Object.assign(pilih, { kelas: +baru[0].kelas, mapel: baru[0].mapel, topikId: idTopik(baru[0]) });
+      ai = { hasil: null, pesan: `${baru.length} soal tersimpan dan akan muncul di latihan topik ini.` }; aiForm.balasan = '';
+    }
+  } catch (e) { ai.pesan = e instanceof TypeError ? 'Server AI tidak bisa dihubungi. Periksa koneksi, atau pakai cara salin dan tempel.' : e.message; }
+  gambar();
+}
+
+/* ---------- Lainnya ---------- */
+const PRINSIP = [['Naik sedikit demi sedikit', 'Soal bergerak dari mengingat, memahami, memakai, sampai memecahkan masalah. Lihat nama anak tangganya.', 'Taksonomi Bloom revisi'], ['Sedikit di atas kemampuan, dengan bantuan', 'Tes awal mencari titik mulai. Jika kesulitan, anak mendapat petunjuk 1, petunjuk 2, lalu contoh sebelum pembahasan dibuka.', 'Zona perkembangan proksimal, Vygotsky'], ['Dekat dengan benda nyata', 'Soal memakai gambar, benda, dan cerita sehari-hari.', 'Tahap operasional konkret, Piaget'], ['Mantap dulu, baru naik', 'batas', 'Mastery learning'], ['Satu hal dalam satu waktu', 'Satu soal per layar, kalimat pendek, tanpa hiasan yang mengganggu.', 'Teori beban kognitif'], ['Diulang dengan jarak', 'ulang', 'Spaced repetition'], ['Menghargai usaha', 'Pujian ditujukan pada usaha dan cara berpikir. Anak tidak melihat nilai atau peringkat.', 'Growth mindset']];
+function lainnya() {
+  const a = bank.aturan, ganti = { batas: `Anak naik level setelah ${a.batasNaik}% soal dalam satu set dijawab tepat. Jika belum, ada soal penguatan.`, ulang: `Soal yang belum tepat muncul lagi di sesi berikutnya, lalu setelah ${a.jarakUlang.slice(1).join(' dan ')} hari.` };
+  return `<div class="isi"><h1>Lainnya</h1><div class="daftar tiga"><a class="kartu" href="#ai"><b>Buat soal baru dengan AI</b><span>Tambahan soal untuk topik tertentu.</span></a><a class="kartu" href="periksa.html"><b>Periksa bank soal</b><span>Untuk pengelola yang menambah soal lewat spreadsheet.</span></a>${pasang ? '<button class="kartu" data-aksi="pasang"><b>Pasang di layar utama</b><span>Buka seperti aplikasi, juga saat tanpa internet.</span></button>' : '<div class="kartu"><b>Pasang di layar utama</b><span>Buka menu browser, lalu pilih "Tambahkan ke layar utama". Di iPhone, ketuk tombol Bagikan dulu.</span></div>'}</div>
+  <section><h2>Mengapa latihannya dibuat seperti ini?</h2><dl class="prinsip">${PRINSIP.map(([j, i, s]) => `<div><dt>${j}</dt><dd>${esc(ganti[i] || i)}<small>${s}</small></dd></div>`).join('')}</dl></section>
+  <section><h2>Privasi anak</h2><p>Nama panggilan dan progres anak hanya tersimpan di perangkat ini. Aplikasi ini tidak punya akun dan tidak mengirim progres ke mana pun. Jika data browser dihapus, progres ikut hilang. Unduh cadangannya di halaman Anak.</p></section>
+  <section><h2>Isi dan kurikulum</h2><p>${esc(a.dasar)}</p><p>Kutipan CP bisa dibaca di halaman Target. Tanda [cek CP resmi] berarti bagian itu belum dicocokkan dengan dokumen resmi. Aplikasi ini pendamping belajar, bukan pengganti guru atau penilaian resmi sekolah.</p><p>Dibuat oleh KELUNA Family Learning Center, @keluna.flc.</p></section></div>`;
+}
+async function salin(teks, pesan, cadangan) {
+  try { await navigator.clipboard.writeText(teks); kabar(pesan); } catch { const e = cadangan && $(cadangan); if (e) { e.focus(); e.select(); } kabar('Tidak bisa menyalin otomatis. Pilih teksnya, lalu salin sendiri.'); }
+}
+
+/* ---------- Pengatur halaman ---------- */
+const HALAMAN = { target: halamanTarget, asesmen: halamanAsesmen, jarak: halamanJarak, menu: halamanMenu, beranda, latihan, lembar: cetak, laporan: halamanLaporan, anak: halamanAnak, ai: halamanAI, lainnya };
+let halamanLalu = null;
+function gambar() {
+  if (!bank) return; // soal masih dimuat
+  let h = location.hash.slice(1);
+  if (!HALAMAN[h]) h = 'beranda';
+  let isi = HALAMAN[h]();
+  if (!isi) { h = 'beranda'; isi = beranda(); history.replaceState(null, '', '#beranda'); }
+  layar.innerHTML = isi;
+  document.body.dataset.halaman = h;
+  document.querySelectorAll('nav a').forEach(a => (a.getAttribute('href') === '#' + ({ ai: 'lainnya', lembar: kertas?.menu ? 'menu' : 'beranda', target: 'menu', asesmen: 'menu', jarak: 'menu' }[h] || h) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  $('#chip-anak').textContent = profil()?.nama || '+ Anak';
+  if (h !== halamanLalu) { scrollTo(0, 0); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  halamanLalu = h;
+}
+function bangunBank() {
+  bank = susunBank(mentah, db.soalAI);
+  if (db.sesi && ![...db.sesi.set, ...db.sesi.ingat, ...db.sesi.hasil.map(h => h.id)].every(id => bank.soal[id])) { db.sesi = null; kerja = null; }
+  if (db.sesi?.selesai && !kerja) db.sesi = null;
+}
+const terapkanHuruf = () => { document.documentElement.style.fontSize = db.huruf + '%'; };
+
+const AKSI = {
+  kelas: n => { pilih.kelas = +n; }, mapel: n => { pilih.mapel = n; pilih.topikId = null; }, topik: n => { pilih.topikId = n; }, mode: n => { pilih.mode = n; }, jumlah: n => { pilih.jumlah = +n; },
+};
+async function aksi(a, n, m) {
+  if (AKSI[a]) { AKSI[a](n); gambar(); document.querySelector(`[data-aksi="${a}"][data-n="${CSS.escape(n)}"]`)?.focus({ preventScroll: true }); return; }
+  switch (a) {
+    case 'mulai': return mulai({ mode: pilih.mode, topikId: pilih.topikId, jumlah: pilih.jumlah });
+    case 'ingat': return mulai({ mode: 'ingat', jumlah: 10 });
+    case 'latih-lagi': pilih.mode = 'bertahap'; return mulai({ mode: 'bertahap', topikId: db.sesi.topikId, jumlah: pilih.jumlah });
+    case 'latih': { const t = bank.topik[n]; Object.assign(pilih, { kelas: t.kelas, mapel: t.mapel, topikId: n, mode: 'bertahap' }); return mulai({ mode: 'bertahap', topikId: n, jumlah: pilih.jumlah }); }
+    case 'lanjutkan': siapkan(); return menuju('latihan');
+    case 'set-target': ubahRencana(r => { r.target[n] = +m; }); return document.querySelector(`[data-aksi=set-target][data-n="${CSS.escape(n)}"][data-m="${+m || 1}"]`)?.focus({ preventScroll: true });
+    case 'set-minggu': ubahRencana(r => { r.minggu = +n; }); return document.querySelector(`[data-aksi=set-minggu][data-n="${n}"]`)?.focus({ preventScroll: true });
+    case 'set-kali': ubahRencana(r => { r.kali = +n; }); return document.querySelector(`[data-aksi=set-kali][data-n="${n}"]`)?.focus({ preventScroll: true });
+    case 'simpan-target': ubahRencana(() => {}); return menuju('asesmen');
+    case 'tambah-waktu': return ubahRencana(r => { r.minggu = +n; });
+    case 'turunkan': return ubahRencana(r => { r.target[n] = M.levelTopik(bank.topik[n]).filter(l => l < r.target[n]).pop() ?? 0; });
+    case 'periode-baru': return ubahRencana(r => { r.mulai = M.hariIni(); r.menu = []; });
+    case 'asesmen': return mulai({ mode: 'tes', topikId: n, dariRencana: true });
+    case 'mulai-menu': return mulai({ mode: m, topikId: n, jumlah: bank.aturan.soalMenu, dariRencana: true });
+    case 'cetak-menu': { const p = profil(); kertas = { menu: true, html: lembarMenu({ nama: p.nama === 'Anakku' ? '' : p.nama, bank, item: menuKini().filter(x => !x.selesai).map(menuItem).map(x => ({ ...x, hari: hariBesar(x.hari) })) }) }; return menuju('lembar'); }
+    case 'cetak': buatKertas(); return menuju('lembar');
+    case 'acak-kertas': buatKertas(); return gambar();
+    case 'print': return window.print();
+    case 'ke-beranda': return menuju(kertas?.menu && location.hash === '#lembar' ? 'menu' : 'beranda');
+    case 'keluar': if (await tanya('Berhenti dulu?', 'Tidak apa-apa. Jawaban yang sudah dikerjakan tetap tersimpan dan bisa dilanjutkan nanti.', 'Berhenti dulu')) menuju(db.sesi.dariRencana ? 'menu' : 'beranda'); return;
+    case 'selesai': db.sesi = null; kerja = null; simpan(); return menuju(n || 'beranda');
+    case 'opsi': kerja.jawab = kerja.chip[+n]; gambar(); return document.querySelector(`[data-aksi=opsi][data-n="${n}"]`)?.focus({ preventScroll: true });
+    case 'isi': kerja.jawab[kerja.jawab.findIndex(x => !x)] = kerja.chip[+n]; return gambar();
+    case 'lepas': kerja.jawab[+n] = null; return gambar();
+    case 'bantu': kerja.bantuan++; kerja.pesan = ''; gambar(); return $('.bantuan')?.scrollIntoView({ block: 'nearest' });
+    case 'buka': kerja.coba++; return selesaikan(false, true);
+    case 'belum-tahu': kerja.coba++; return selesaikan(false, true);
+    case 'periksa': return periksaJawaban();
+    case 'lanjut': return lanjut();
+    case 'bacakan': return bacakan();
+    case 'huruf': db.huruf = { 100: 115, 115: 130, 130: 100 }[db.huruf]; terapkanHuruf(); simpan(); return kabar({ 100: 'Ukuran huruf biasa', 115: 'Ukuran huruf besar', 130: 'Ukuran huruf sangat besar' }[db.huruf]);
+    case 'pakai': db.aktif = n; db.sesi = null; kerja = null; pilih.kelas = profil().kelas; simpan(); return gambar();
+    case 'ubah': ubahId = n; gambar(); return $('#nama-anak').focus();
+    case 'hapus': { const p = db.profil.find(x => x.id === n); if (!(await tanya(`Hapus profil ${p.nama}?`, 'Semua progres anak ini di perangkat ini akan hilang dan tidak bisa dikembalikan.', 'Hapus profil'))) return; db.profil = db.profil.filter(x => x.id !== n); if (db.sesi?.profilId === n) { db.sesi = null; kerja = null; } if (db.aktif === n) db.aktif = db.profil[0]?.id ?? null; if (ubahId === n) ubahId = null; simpan(); return gambar(); }
+    case 'ekspor': { const u = URL.createObjectURL(new Blob([JSON.stringify({ ...db, sesi: null })], { type: 'application/json' })), l = Object.assign(document.createElement('a'), { href: u, download: `progres-belajar-${M.hariIni()}.json` }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); return dalamBingkai ? kabar('Jika file tidak terunduh, pakai "Salin sebagai teks".') : undefined; }
+    case 'salin-progres': $('#teks-progres').value = JSON.stringify({ ...db, sesi: null }); return salin($('#teks-progres').value, 'Progres sudah disalin.', '#teks-progres');
+    case 'impor-teks': return impor($('#teks-progres').value);
+    case 'ai-hapus': db.soalAI = db.soalAI.filter(s => s.id !== n); simpan(); bangunBank(); return gambar();
+    case 'pasang': pasang.prompt(); await pasang.userChoice; pasang = null; return gambar();
+    default: if (a.startsWith('ai-')) return aksiAI(a);
+  }
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-aksi]'); if (t && !t.disabled) aksi(t.dataset.aksi, t.dataset.n, t.dataset.m); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'jawaban') { kerja.jawab = e.target.value; $('[data-aksi=periksa]').disabled = !siapDiperiksa(); }
+  if (e.target.dataset.ai) aiForm[e.target.dataset.ai] = e.target.value;
+});
+document.addEventListener('change', async e => {
+  if (e.target.matches('select[data-ai]')) { aiForm.permintaan = ''; const id = e.target.id; gambar(); $('#' + id)?.focus(); }
+  if (e.target.dataset.tinjau) ai.hasil[+e.target.dataset.tinjau].pakai = e.target.checked;
+  if (e.target.id === 'pakai-petunjuk') { kertas.petunjuk = e.target.checked; kertas.html = lembar({ ...kertas, bank, topik: bank.topik[kertas.topikId] }); gambar(); }
+  if (e.target.id === 'file-progres' && e.target.files[0]) impor(await e.target.files[0].text());
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'jawaban' && siapDiperiksa()) { e.preventDefault(); aksi('periksa'); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'form-anak') return;
+  e.preventDefault();
+  const nama = $('#nama-anak').value.trim(), kelas = +$('#kelas-anak').value, u = db.profil.find(p => p.id === ubahId);
+  if (!nama) return;
+  if (u) { if (faseDari(u.kelas) !== faseDari(kelas)) u.rencana = null; Object.assign(u, { nama, kelas }); } else { const p = M.profilBaru(nama, kelas); db.profil.push(p); db.aktif = p.id; db.sesi = null; kerja = null; }
+  pilih.kelas = profil().kelas; ubahId = null; simpan(); gambar(); kabar(`Profil ${nama} tersimpan.`);
+});
+addEventListener('hashchange', gambar);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pasang = e; if (location.hash === '#lainnya') gambar(); });
+
+try {
+  const m = await muatMentah();
+  mentah = m.mentah; bangunBank(); terapkanHuruf();
+  pilih.jumlah = bank.aturan.jumlahBawaan; if (profil()) pilih.kelas = profil().kelas;
+  $('#nama-app span').textContent = bank.aturan.nama.replace(/^KELUNA\s+/i, ''); document.title = bank.aturan.nama;
+  $('#versi').textContent = `Versi isi ${bank.aturan.versi}, diperbarui ${tgl(bank.aturan.tanggal)}.`;
+  gambar();
+  segarkan(m.sumber).then(b => b && kabar('Soal terbaru sudah diunduh dan dipakai saat aplikasi dibuka lagi.'));
+} catch (e) {
+  console.error(e);
+  layar.innerHTML = '<div class="isi"><h1>Aplikasi belum bisa dibuka</h1><p>Periksa koneksi internet, lalu muat ulang halaman ini. Internet hanya wajib saat pertama kali membuka.</p><p><button class="tb-utama" onclick="location.reload()">Muat ulang</button></p></div>';
+}
+if ('serviceWorker' in navigator && !dalamBingkai) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Mode tanpa internet belum aktif:', e.message));

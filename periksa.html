@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Periksa bank soal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="ikon/ikon-192.png">
+<link rel="stylesheet" href="css/gaya.css">
+</head>
+<body>
+<header class="atas"><a href="index.html#lainnya">← Kembali ke aplikasi</a></header>
+<div class="isi">
+<h1>Periksa bank soal</h1>
+<p>Halaman ini mencari kesalahan pengisian sebelum soal dipakai anak. File yang dipilih tidak dikirim ke mana pun. <a href="panduan.html">Baca panduan pengelola</a></p>
+<div class="form"><label>File CSV tab Soal<input type="file" id="berkas" accept=".csv,text/csv"></label>
+<label>Atau tautan CSV dari Google Sheets<input id="tautan" type="url" placeholder="https://docs.google.com/spreadsheets/..."></label>
+<div class="baris"><button class="tb-utama" id="cek-tautan">Periksa tautan</button><button class="tb-garis" id="cek-dipakai">Periksa soal yang sedang dipakai</button></div></div>
+<div id="hasil" aria-live="polite"></div>
+</div>
+<script type="module" src="js/periksa.js"></script>
+</body>
+</html>

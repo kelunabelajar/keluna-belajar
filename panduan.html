@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Panduan KELUNA Belajar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="ikon/ikon-192.png"><link rel="stylesheet" href="css/gaya.css">
+<style>body{padding-bottom:2rem}li{margin:.35rem 0;max-width:68ch}code{background:var(--lunak);padding:.1rem .3rem;border-radius:.3rem;overflow-wrap:anywhere;font-size:.95em}.isi h2{border-top:2px solid var(--garis);padding-top:1.5rem}td,th{vertical-align:top}</style></head><body>
+<header class="atas"><a href="index.html"><img src="ikon/logo-keluna.webp" alt="KELUNA" width="103" height="26">Buka aplikasi</a></header><div class="isi">
+<h1>Panduan pengelola</h1><p>Untuk orang yang mengelola aplikasi, bukan untuk anak. Tidak perlu bisa membuat program.</p>
+<ul><li><a href="#internet">Menaruh aplikasi di internet</a></li><li><a href="#pakai">Memakai aplikasi</a></li><li><a href="#soal">Menambah atau mengubah soal</a></li><li><a href="#atur">Mengubah aturan, nama, dan warna</a></li><li><a href="#ai">Fitur AI</a></li><li><a href="#rancangan">Ringkasan rancangan</a></li><li><a href="#data">Struktur data</a></li><li><a href="#dod">Kriteria selesai (DoD)</a></li><li><a href="#verifikasi">CP dan hal yang perlu dicek</a></li></ul>
+
+<h2 id="internet">Menaruh aplikasi di internet</h2>
+<h3>Cara termudah: Netlify</h3><ol><li>Ekstrak file <code>keluna-belajar.zip</code> menjadi folder.</li><li>Buat akun gratis di netlify.com. Dengan akun, tautan Anda tetap aktif.</li><li>Buka <code>app.netlify.com/drop</code>, lalu seret folder itu ke halaman tersebut.</li><li>Netlify memberi satu tautan. Buka di HP untuk mencoba.</li></ol>
+<h3>Pilihan lain: GitHub Pages</h3><ol><li>Buat akun di github.com, lalu buat repository baru yang bersifat Public.</li><li>Pilih "uploading an existing file", lalu seret semua isi folder. Simpan dengan tombol Commit.</li><li>Buka Settings, lalu Pages. Pada Branch pilih <code>main</code>, lalu Save.</li><li>Tunggu beberapa menit sampai tautannya muncul di halaman yang sama.</li></ol>
+<p>Google Sites hanya cocok untuk menaruh tautan ke aplikasi, karena tidak bisa menyimpan file aplikasi.</p>
+
+<h2 id="pakai">Memakai aplikasi</h2><ol><li>Bagikan tautannya lewat WhatsApp atau kode QR.</li><li>Buka sekali dengan internet. Setelah itu aplikasi bisa dibuka tanpa internet.</li><li>Pasang di layar utama: buka menu browser, lalu pilih "Tambahkan ke layar utama". Di iPhone, ketuk tombol Bagikan dulu.</li><li>Untuk latihan cepat: pilih kelas, topik, dan cara, lalu mulai atau cetak.</li><li>Untuk belajar dengan tujuan: buka Menu, tentukan target, kerjakan asesmen awal, lalu ikuti menu mingguan.</li></ol>
+<p>Progres hanya ada di perangkat itu. Untuk pindah perangkat, pakai "Unduh progres" di halaman Anak.</p>
+
+<h2 id="soal">Menambah atau mengubah soal</h2>
+<h3>Menyambungkan Google Sheets (sekali saja)</h3><ol><li>Unggah <code>bank-soal-keluna.xlsx</code> ke Google Drive. Buka dengan Google Sheets, lalu pilih File, "Simpan sebagai Google Spreadsheet".</li><li>Pilih File, Bagikan, "Publikasikan ke web".</li><li>Pilih tab <b>Soal</b> dan format <b>CSV</b>, lalu klik Publikasikan. Salin tautannya.</li><li>Buka <code>periksa.html</code> di aplikasi Anda, tempel tautan itu, lalu klik "Periksa tautan".</li><li>Buka file <code>data/sumber.json</code> dengan Notepad. Tempel tautan di antara tanda kutip setelah <code>"soal":</code>.</li><li>Ulangi untuk tab Topik, Mapel, Level, Pengaturan, dan UmpanBalik jika ingin mengubahnya dari spreadsheet. Yang dikosongkan memakai isi bawaan.</li><li>Unggah ulang folder ke Netlify atau GitHub.</li></ol>
+<p>Isi lembar yang dipublikasikan bisa dibaca siapa saja yang punya tautannya. Jangan menulis data pribadi di sana.</p>
+<h3>Setelah tersambung</h3><ol><li>Salin satu baris soal yang mirip di tab Soal, tempel di bawah, lalu ubah isinya. Beri id baru.</li><li>Periksa lagi di <code>periksa.html</code>. Baris yang salah tidak ditampilkan ke anak.</li><li>Naikkan <code>versi_data</code> dan ubah <code>tanggal_pembaruan</code> di tab Pengaturan.</li><li>Google butuh beberapa menit untuk memperbarui. Di HP pengguna, isi baru diunduh saat aplikasi dibuka dan dipakai pada pembukaan berikutnya.</li></ol>
+<h3>Tanpa Google Sheets</h3><p>Ubah file di folder <code>data</code>, lalu unggah ulang. Hati-hati dengan Excel: jawaban seperti 1/2 bisa berubah menjadi tanggal. Halaman pemeriksa akan memberi tahu jika itu terjadi.</p>
+<h3>Menyembunyikan soal dan mengganti nama topik</h3><p>Ubah kolom status menjadi <code>nonaktif</code>. Jangan mengganti id, kelas, mapel, atau nama topik yang sudah dipakai, karena progres anak di topik itu tidak akan terbaca lagi.</p>
+
+<h2 id="atur">Mengubah aturan, nama, dan warna</h2><p>Semua aturan ada di tab Pengaturan, lengkap dengan penjelasan setiap baris: batas naik level, jumlah soal, target awal, sesi per level, dan lainnya. Nama level ada di tab Level. Mapel baru ditambahkan di tab Mapel dengan status <code>aktif</code>, lalu isi soalnya di tab Soal.</p><p>Warna ada di bagian paling atas file <code>css/gaya.css</code>. Logo ada di folder <code>ikon</code>: ganti gambarnya dengan nama file yang sama.</p>
+
+<h2 id="ai">Fitur AI</h2><h3>Tanpa kunci API (disarankan untuk mulai)</h3><p>Di Lainnya, "Buat soal baru dengan AI", salin permintaan ke aplikasi AI yang biasa dipakai, lalu tempel jawabannya. Aplikasi memeriksa bentuk soal dan meminta orang tua membacanya dulu. Teks permintaannya ada di <code>data/permintaan_ai.txt</code>.</p>
+<h3>Tombol otomatis (berbayar sesuai pemakaian)</h3><p>Kunci API disimpan di server Google milik Anda, bukan di aplikasi.</p><ol><li>Buat akun dan kunci API di Claude Console. Atur batas belanja bulanan di sana.</li><li>Buka script.google.com, buat proyek baru, lalu tempel isi <code>google-apps-script.gs</code>.</li><li>Buka Project Settings, Script Properties. Isi <code>KUNCI_API</code>, <code>URL_PETUNJUK</code> (alamat web Anda ditambah <code>/data/permintaan_ai.txt</code>), <code>KODE_AKSES</code>, dan <code>BATAS_HARIAN</code>.</li><li>Klik Deploy, New deployment, Web app. Pilih Execute as: Me, dan Who has access: Anyone.</li><li>Salin alamat Web app ke <code>alamat_ai</code> di tab Pengaturan.</li></ol><p>Beri tahu kode akses hanya kepada pengguna Anda. Tombol ini membuat paling banyak 5 soal sekali minta. Yang dikirim hanya kelas, mapel, topik, dan level. Model bawaannya mensyaratkan penyimpanan data selama 30 hari di penyedia AI.</p>
+
+<h2 id="rancangan">Ringkasan rancangan</h2><h3>Alur</h3><ul><li>Cepat: kelas, lalu mapel dan topik, lalu jumlah soal dan cara. Hasilnya latihan di layar atau lembar cetak.</li><li>Terencana: target, asesmen awal, jarak, menu belajar, latihan, laporan. Target bisa diubah kapan saja dan menu ikut menyesuaikan.</li></ul>
+<div class="gulir"><table><thead><tr><th>Prinsip</th><th>Bentuk nyata di aplikasi</th></tr></thead><tbody>
+<tr><td>Taksonomi Bloom revisi</td><td>Lima level: Pemanasan, Paham, Terapkan, Tantangan, Jagoan</td></tr>
+<tr><td>Zona perkembangan proksimal dan scaffolding</td><td>Asesmen awal mencari level mulai. Bantuan terbuka bertahap: petunjuk 1, petunjuk 2, contoh, lalu pembahasan</td></tr>
+<tr><td>Operasional konkret</td><td>Gambar pecahan, bangun, jam, benda, dan cerita sehari-hari</td></tr>
+<tr><td>Mastery learning</td><td>Naik level jika 80% soal satu set tepat pada percobaan pertama. Di bawah 80% ada set penguatan, di bawah 40% kembali satu level</td></tr>
+<tr><td>Beban kognitif</td><td>Satu soal per layar, kalimat pendek, tanpa hiasan bergerak</td></tr>
+<tr><td>Pengulangan berjarak</td><td>Soal yang belum tepat muncul di sesi berikutnya, lalu setelah 3 dan 7 hari</td></tr>
+<tr><td>Growth mindset</td><td>Pujian untuk usaha dan strategi. Anak tidak melihat nilai atau peringkat</td></tr></tbody></table></div>
+<h3>Cara menu dihitung</h3><p>Jarak = banyaknya level antara posisi anak dan target. Kebutuhan = jarak × 2 sesi. Menu mingguan memuat paling banyak 3 topik, dari jarak terjauh. Angka 2 dan 3 adalah perkiraan awal pengelola, bukan hasil penelitian.</p>
+
+<h2 id="data">Struktur data</h2><p>Penjelasan setiap kolom ada di tab Petunjuk, dan contoh setiap bentuk soal ada di tab ContohPengisian pada <code>bank-soal-keluna.xlsx</code>.</p><div class="gulir"><table><thead><tr><th>Tab</th><th>File</th><th>Isi</th></tr></thead><tbody><tr><td>Soal</td><td>soal.csv</td><td>id, kelas, fase, mapel, elemen_cp, topik, level, tingkat_bloom, tipe_soal, cerita, pertanyaan, pilihan, jawaban, petunjuk_1, petunjuk_2, pembahasan, gambar, status</td></tr><tr><td>Topik</td><td>topik.csv</td><td>kelas, mapel, topik, tujuan, target_level, cp_resmi, deskripsi, contoh_1 sampai contoh_5, saran_kegiatan</td></tr><tr><td>Mapel</td><td>mapel.csv</td><td>Nama, rentang kelas, warna, bahasa suara, status</td></tr><tr><td>Level</td><td>level.csv</td><td>Nama level, arti, tingkat Bloom, kelas minimal, saran pendampingan</td></tr><tr><td>Pengaturan</td><td>pengaturan.csv</td><td>Semua aturan dan versi isi</td></tr><tr><td>UmpanBalik</td><td>umpan_balik.csv</td><td>Kalimat untuk anak</td></tr></tbody></table></div>
+
+<h2 id="dod">Kriteria selesai (DoD)</h2><p>Aplikasi dianggap siap dibagikan ke orang tua jika semua baris berstatus selesai.</p><div class="gulir"><table><thead><tr><th>Kriteria</th><th>Cara memeriksa</th><th>Status</th></tr></thead><tbody>
+<tr><td>Setiap kelas 1-6 punya topik di setiap mapel (IPAS mulai kelas 3)</td><td>28 topik di bank soal</td><td>Selesai</td></tr>
+<tr><td>Minimal 4 level per topik dan 5 soal per level</td><td>Uji otomatis</td><td>Selesai, 690 soal</td></tr>
+<tr><td>Minimal 10 soal per level untuk penguatan yang bervariasi</td><td>Tabel di periksa.html</td><td>Matematika selesai untuk level 1-4. Mapel lain masih 5</td></tr>
+<tr><td>Kutipan CP sama dengan dokumen resmi, di fase dan elemen yang benar</td><td>Dicocokkan komputer, kata per kata</td><td>Selesai, 26 topik. 2 topik pengenalan Bahasa Inggris tidak punya CP</td></tr>
+<tr><td>Semua soal bisa dibuka dan kuncinya diterima</td><td>Uji di browser, satu per satu</td><td>Selesai</td></tr>
+<tr><td>Target, asesmen awal, jarak, menu, dan laporan berjalan</td><td>Uji di browser</td><td>Selesai</td></tr>
+<tr><td>Cetak, pemakaian tanpa internet, HP kecil, dan huruf besar</td><td>Uji di browser</td><td>Selesai</td></tr>
+<tr><td>Data anak tidak keluar dari perangkat</td><td>Uji isi permintaan AI</td><td>Selesai</td></tr>
+<tr><td>Isi soal dibaca guru atau psikolog KELUNA</td><td>Baca bank soal per mapel</td><td>Belum</td></tr>
+<tr><td>Aplikasi punya alamat web sendiri</td><td>Buka tautannya di HP</td><td>Belum</td></tr>
+<tr><td>Dicoba minimal 3 keluarga di HP mereka</td><td>Catat bagian yang membingungkan</td><td>Belum</td></tr></tbody></table></div>
+
+<h2 id="verifikasi">CP dan hal yang perlu dicek</h2><ol>
+<li><b>Dasar CP.</b> Keputusan Kepala BSKAP No. 046/H/KR/2025, ditetapkan 16 Juli 2025. Dokumennya dibaca langsung dari belajar.id.</li>
+<li><b>Perubahan 2026.</b> Keputusan Kepala BKPDM No. 020 Tahun 2026 mengubah CP Pendidikan Agama dan Budi Pekerti saja, menurut siaran pers Kemendikdasmen. Mapel di aplikasi ini tidak terdampak. Sebuah blog menyebut juga No. 021 Tahun 2026, yang isinya belum bisa dipastikan.</li>
+<li><b>Bahasa Inggris kelas 1-2.</b> CP resmi baru dimulai di Fase B. Dua topik kelas 1-2 ditandai sebagai pengenalan dan dilewati di target awal.</li>
+<li><b>Penempatan kelas.</b> CP disusun per fase. Pembagian topik ke kelas adalah pilihan KELUNA dan bisa berbeda dari buku sekolah.</li>
+<li><b>Kalimat "Anak bisa..."</b> adalah bahasa sehari-hari buatan KELUNA. Bunyi CP resmi ada di kolom cp_resmi dan di halaman Target.</li>
+<li><b>Soal yang sebaiknya dibaca ulang.</b> Pendidikan Pancasila (ibadah, suku, daerah asal), serta soal IPAS tentang teman yang tidak dapat melihat.</li>
+<li><b>Mapel tambahan.</b> Pendidikan Agama dan muatan lokal belum ada. Untuk Agama, pakai CP 2026.</li></ol>
+</div></body></html>

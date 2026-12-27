@@ -1,0 +1,25 @@
+kunci,nilai,keterangan
+versi_data,2.0,Nomor versi yang tampil di bagian bawah aplikasi. Naikkan setiap kali isi diubah.
+tanggal_pembaruan,2026-12-27,Tanggal pembaruan isi. Format: tahun-bulan-hari.
+nama_aplikasi,KELUNA Belajar,Nama yang tampil di aplikasi.
+batas_naik_level,80,Persen jawaban benar dalam satu set supaya naik level.
+batas_turun_level,40,"Jika di bawah persen ini, anak kembali satu level untuk menguatkan dasar."
+soal_per_set,5,Jumlah soal dalam satu set. Kenaikan level dihitung setiap satu set.
+pilihan_jumlah_soal,5 | 10 | 15 | 20,Pilihan jumlah soal untuk orang tua. Sebaiknya kelipatan soal_per_set.
+jumlah_soal_bawaan,10,Jumlah soal yang sudah terpilih di awal.
+tes_awal_minimal,3,Jumlah soal tes awal paling sedikit.
+tes_awal_maksimal,5,Jumlah soal tes awal paling banyak.
+maks_percobaan,3,Berapa kali anak boleh mencoba satu soal di latihan bertahap.
+bantuan_maks_mandiri,2,Jumlah bantuan yang masih dihitung menjawab sendiri. 2 berarti petunjuk 1 dan 2.
+jarak_ulang_hari,0 | 3 | 7,"Soal yang belum tepat muncul lagi: sesi berikutnya (0), 3 hari, lalu 7 hari."
+maks_soal_ingat,2,Jumlah soal lama yang diselipkan di awal latihan bertahap.
+level_topik_dikuasai,3,Topik disebut sudah dikuasai jika level ini lulus.
+batas_perlu_diulang,2,Topik disebut perlu diulang jika soal yang belum tepat minimal sebanyak ini.
+target_level_bawaan,3,Target awal setiap topik jika kolom target_level di tab Topik kosong.
+sesi_per_level,2,"Perkiraan jumlah sesi untuk naik satu level. Dipakai menyusun menu belajar. Ini perkiraan awal, silakan disesuaikan."
+maks_topik_fokus,3,Jumlah topik paling banyak dalam menu satu minggu.
+soal_per_sesi_menu,10,Jumlah soal dalam satu sesi menu belajar.
+pilihan_minggu,2 | 4 | 8 | 12,Pilihan lama belajar (minggu).
+pilihan_sesi_per_minggu,2 | 3 | 4 | 5,Pilihan berapa kali belajar dalam seminggu (paling banyak 7).
+dasar_kurikulum,"Kurikulum Merdeka. Capaian Pembelajaran mengikuti Keputusan Kepala BSKAP No. 046/H/KR/2025 (16 Juli 2025). Perubahan tahun 2026 (Keputusan Kepala BKPDM No. 020 Tahun 2026) hanya untuk Pendidikan Agama, yang belum ada di aplikasi ini.",Tampil di halaman Tentang.
+alamat_ai,,Opsional. Alamat server AI pribadi (lihat panduan). JANGAN isi kunci API di sini.
