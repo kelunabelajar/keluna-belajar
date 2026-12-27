@@ -1,5 +1,7 @@
 # KELUNA Belajar
 
+Buka aplikasi: https://kelunabelajar.github.io/keluna-belajar/
+
 Latihan soal berjenjang untuk anak SD kelas 1 sampai 6, dari KELUNA Family Learning Center.
 Orang tua memilih target, anak mengerjakan asesmen awal, lalu aplikasi menyusun menu belajar mingguan.
 
