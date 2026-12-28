@@ -6,6 +6,7 @@ import * as M from './mesin.js';
 import * as S from './simpanan.js';
 import { esc, tangga, gambarSoal, kebun, gambarMapel, gambarTopik, tunas } from './gambar.js';
 import { lembar, lembarMenu } from './cetak.js';
+import { buatPdf, siapkanPdf } from './laporan-pdf.js';
 import * as R from './rencana.js';
 import { halamanHome } from './home.js';
 import { siapkanPola, buatPermintaan, bacaBalasanAI, mintaServer, APLIKASI_AI } from './ai.js';
@@ -275,8 +276,9 @@ function halamanLaporan() {
     ${jenis === 'dikuasai' ? '' : `<p><b>Saran untuk Ayah/Bunda:</b> ${esc(lv.saran_pendampingan)}</p>`}${x.topik.saran.length ? `<ul>${x.topik.saran.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     <button class="tb-garis" data-aksi="latih" data-n="${esc(x.topik.id)}">Latih topik ini</button></div></article>`;
   };
+  siapkanPdf().catch(() => {}); // disiapkan lebih awal supaya tombolnya cepat
   const bagian = (judul, d, jenis, ket) => (d.length ? `<section><h2>${judul}</h2><p>${ket}</p>${d.map(x => kartu(x, jenis)).join('')}</section>` : '');
-  return `<div class="isi laporan"><h1>Laporan belajar ${esc(p.nama)}</h1><p>Dalam 7 hari terakhir, ${esc(p.nama)} berlatih ${baru.length} kali dan mengerjakan ${baru.reduce((n, r) => n + r.dijawab, 0)} soal.</p>
+  return `<div class="isi laporan"><h1>Laporan belajar ${esc(p.nama)}</h1><p>Dalam 7 hari terakhir, ${esc(p.nama)} berlatih ${baru.length} kali dan mengerjakan ${baru.reduce((n, r) => n + r.dijawab, 0)} soal.</p><div class="baris"><button class="tb-utama" data-aksi="unduh-laporan">Unduh laporan PDF</button>${bisaBagikan() ? '<button class="tb-garis" data-aksi="bagikan-laporan">Bagikan laporan</button>' : ''}</div>
   ${bagian('Perlu diulang', l.diulang, 'diulang', 'Soal dalam topik berikut akan muncul kembali secara berkala agar anak makin memahaminya.')}${bagian('Sedang dilatih', l.dilatih, 'dilatih', 'Anak masih berlatih untuk mencapai target pada topik berikut.')}${bagian('Sudah dikuasai', l.dikuasai, 'dikuasai', 'Ajak anak mengulang topik berikut sesekali agar ia tetap ingat.')}
   <p class="catatan">Laporan ini hanya menggambarkan latihan anak di aplikasi. Untuk mengetahui penilaian belajar anak, Ayah/Bunda dapat berdiskusi dengan gurunya.</p></div>`;
 }
@@ -288,11 +290,32 @@ function halamanAnak() {
   return `<div class="isi"><h1>Profil anak</h1><p>Setiap anak memiliki level dan laporannya sendiri. Aplikasi menyimpan datanya hanya di perangkat ini.</p>
   <ul class="anak-daftar">${db.profil.map(p => `<li class="${p.id === db.aktif ? 'dipakai' : ''}"><div><b>${esc(p.nama)}</b><span>Kelas ${p.kelas}${p.id === db.aktif ? ' · sedang dipakai' : ''}</span></div><div class="baris">${p.id === db.aktif ? '' : `<button class="tb-garis" data-aksi="pakai" data-n="${esc(p.id)}">Pakai</button>`}<button class="tb-teks" data-aksi="ubah" data-n="${esc(p.id)}">Ubah</button><button class="tb-teks" data-aksi="hapus" data-n="${esc(p.id)}">Hapus</button></div></li>`).join('')}</ul>
   <form id="form-anak" class="form"><h2>${u ? `Ubah profil ${esc(u.nama)}` : 'Tambah anak'}</h2><label>Nama panggilan<input id="nama-anak" required maxlength="30" autocomplete="off" value="${esc(u?.nama || '')}"></label><label>Kelas<select id="kelas-anak">${[1, 2, 3, 4, 5, 6].map(k => `<option ${k === (u?.kelas ?? pilih.kelas) ? 'selected' : ''}>${k}</option>`).join('')}</select></label><button class="tb-utama">${u ? 'Simpan perubahan' : 'Tambah anak'}</button></form>
-  <section class="form"><h2>Pindahkan progres ke perangkat lain</h2><p>Unduh file progres, kirim file itu ke perangkat lain, lalu buka melalui halaman ini. File tersebut memuat nama panggilan anak, jadi simpanlah dengan baik.</p><div class="baris"><button class="tb-garis" data-aksi="ekspor" ${db.profil.length ? '' : 'disabled'}>Unduh progres</button><button class="tb-garis" data-aksi="salin-progres" ${db.profil.length ? '' : 'disabled'}>Salin sebagai teks</button></div>
-  <label>Buka file progres<input type="file" id="file-progres" accept=".json,application/json"></label><label>Atau tempel teks progres<textarea id="teks-progres" rows="3"></textarea></label><button class="tb-garis" data-aksi="impor-teks">Masukkan progres</button></section></div>`;
+  <section class="form"><h2>Unduh laporan belajar</h2><p>Laporan PDF memuat kemajuan setiap topik dan riwayat latihan anak. Ayah/Bunda dapat membaca, mencetak, atau membagikannya kepada guru.</p><button class="tb-utama" data-aksi="unduh-laporan" data-n="semua" ${db.profil.length ? '' : 'disabled'}>Unduh laporan PDF</button></section>
+  <details class="rincian"><summary>Pindahkan progres ke perangkat lain</summary><section class="form"><p>File pemindahan hanya dapat dibaca oleh aplikasi ini. Unduh filenya di sini, kirim ke perangkat lain, lalu masukkan melalui halaman yang sama di perangkat tersebut. File itu memuat nama panggilan anak, jadi simpanlah dengan baik.</p><div class="baris"><button class="tb-garis" data-aksi="ekspor" ${db.profil.length ? '' : 'disabled'}>Unduh file pemindahan</button><button class="tb-garis" data-aksi="salin-progres" ${db.profil.length ? '' : 'disabled'}>Salin sebagai teks</button></div>
+  <label>Masukkan file pemindahan<input type="file" id="file-progres" accept=".json,application/json"></label><label>Atau tempelkan teks progres<textarea id="teks-progres" rows="3"></textarea></label><button class="tb-garis" data-aksi="impor-teks">Masukkan progres</button></section></details></div>`;
 }
 // Kode langganan dan hitungan gratis tidak ikut dipindahkan bersama progres anak
 const dataEkspor = () => ({ ...db, sesi: null, kodeAI: '', perangkat: undefined, jatahAI: undefined });
+/* Laporan PDF dibuat di perangkat ini */
+const bisaBagikan = () => { try { return !!navigator.canShare?.({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }); } catch { return false; } };
+async function filePdf(daftar) {
+  const blob = await buatPdf({ daftar: daftar.map(p => ({ profil: p, laporan: M.laporan(p, bank) })), bank, tanggal: M.hariIni(), tgl });
+  const nama = daftar.length === 1 ? daftar[0].nama.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') : '';
+  return new File([blob], `Laporan-belajar-${nama ? `${nama}-` : ''}${M.hariIni()}.pdf`, { type: 'application/pdf' });
+}
+async function kirimLaporan(a, bagikan) {
+  const tb = document.querySelector(`[data-aksi="${a}"]`), label = tb.textContent; tb.disabled = true; tb.textContent = 'Menyiapkan laporan...';
+  try {
+    const f = await filePdf(tb.dataset.n === 'semua' ? db.profil : [profil()]);
+    if (bagikan) { try { await navigator.share({ files: [f], title: 'Laporan belajar' }); } catch (e) { if (e.name !== 'AbortError') unduh(f); } }
+    else { unduh(f); kabar('Laporan PDF sudah siap. Buka file unduhan untuk membacanya.'); }
+  } catch (e) { console.error(e); kabar('Laporan belum dapat dibuat. Periksa koneksi internet, lalu coba lagi.'); }
+  tb.disabled = false; tb.textContent = label;
+}
+function unduh(f) {
+  const u = URL.createObjectURL(f);
+  Object.assign(document.createElement('a'), { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
 async function impor(teks) {
   let baru; try { baru = S.rapikanData(JSON.parse(teks)); } catch { baru = null; }
   if (!baru?.profil.length) return kabar('File atau teks ini bukan progres dari KELUNA Belajar.');
@@ -468,7 +491,7 @@ function lainnya() {
   const a = bank.aturan, ganti = { batas: `Anak naik level setelah menjawab ${a.batasNaik}% soal dengan tepat dalam satu set. Jika belum, ia berlatih lagi dengan soal penguatan.`, ulang: `Soal yang belum tepat muncul kembali pada sesi berikutnya, kemudian setelah ${a.jarakUlang.slice(1).join(' dan ')} hari.` };
   return `<div class="isi"><h1>Lainnya</h1><div class="daftar tiga"><a class="kartu" href="#home"><b>Tentang KELUNA Belajar</b><span>Pelajari cara kerja aplikasi dan baca pertanyaan yang sering diajukan.</span></a><a class="kartu" href="#beranda"><b>Cetak atau atur latihan sendiri</b><span>Pilih topik, cara berlatih, dan jumlah soal.</span></a>${a.alamatAI ? `<a class="kartu" href="#langganan"><b>${esc(a.namaPlus)}</b><span>Lihat paket dan sisa pertanyaan AI, atau masukkan kode langganan.</span></a>` : ''}<a class="kartu" href="periksa.html"><b>Periksa bank soal</b><span>Halaman ini membantu pengelola memeriksa soal dari spreadsheet.</span></a>${pasang ? '<button class="kartu" data-aksi="pasang"><b>Pasang di layar utama</b><span>Aplikasi dapat dibuka dari layar utama, bahkan tanpa internet.</span></button>' : '<div class="kartu"><b>Pasang di layar utama</b><span>Buka menu browser, lalu pilih "Tambahkan ke layar utama". Di iPhone, ketuk tombol Bagikan dulu.</span></div>'}</div>
   <section><h2>Bagaimana kami merancang latihannya?</h2><dl class="prinsip">${PRINSIP.map(([j, i, s]) => `<div><dt>${j}</dt><dd>${esc(ganti[i] || i)}<small>${s}</small></dd></div>`).join('')}</dl></section>
-  <section><h2>Privasi anak</h2><p>Aplikasi menyimpan nama panggilan dan progres anak hanya di perangkat ini. Kami tidak meminta Ayah/Bunda membuat akun, dan aplikasi tidak mengirim progres anak ke mana pun. Progres akan hilang jika data browser dihapus. Ayah/Bunda dapat mengunduh cadangannya di halaman Anak.</p><p>Saat Ayah/Bunda membuat soal dengan AI, aplikasi mengirim teks pencarian, pilihan kelas dan topik, kode langganan, serta kode acak perangkat untuk menghitung jumlah pertanyaan. Aplikasi tidak mengirim profil dan progres anak.</p></section>
+  <section><h2>Privasi anak</h2><p>Aplikasi menyimpan nama panggilan dan progres anak hanya di perangkat ini. Kami tidak meminta Ayah/Bunda membuat akun, dan aplikasi tidak mengirim progres anak ke mana pun. Progres akan hilang jika data browser dihapus. Ayah/Bunda dapat mengunduh file pemindahan di halaman Anak sebagai cadangan.</p><p>Saat Ayah/Bunda membuat soal dengan AI, aplikasi mengirim teks pencarian, pilihan kelas dan topik, kode langganan, serta kode acak perangkat untuk menghitung jumlah pertanyaan. Aplikasi tidak mengirim profil dan progres anak.</p></section>
   <section><h2>Isi dan kurikulum</h2><p>${esc(a.dasar)}</p><p>Ayah/Bunda dapat membaca kutipan Capaian Pembelajaran (CP) di halaman Target. Tanda [cek CP resmi] menunjukkan bagian yang belum dicocokkan dengan dokumen resmi. KELUNA Belajar mendampingi anak belajar di rumah dan tidak menggantikan guru atau penilaian sekolah.</p><p>KELUNA Belajar dibuat oleh KELUNA Family Learning Center (@keluna.flc).</p></section></div>`;
 }
 async function salin(teks, pesan, cadangan) {
@@ -540,6 +563,8 @@ async function aksi(a, n, m) {
     case 'ubah': ubahId = n; gambar(); return $('#nama-anak').focus();
     case 'hapus': { const p = db.profil.find(x => x.id === n); if (!(await tanya(`Hapus profil ${p.nama}?`, 'Semua progres anak di perangkat ini akan terhapus dan tidak dapat dikembalikan.', 'Hapus profil'))) return; db.profil = db.profil.filter(x => x.id !== n); if (db.sesi?.profilId === n) { db.sesi = null; kerja = null; } if (db.aktif === n) db.aktif = db.profil[0]?.id ?? null; if (ubahId === n) ubahId = null; simpan(); return gambar(); }
     case 'ekspor': { const u = URL.createObjectURL(new Blob([JSON.stringify(dataEkspor())], { type: 'application/json' })), l = Object.assign(document.createElement('a'), { href: u, download: `progres-belajar-${M.hariIni()}.json` }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); return dalamBingkai ? kabar('Jika file tidak terunduh, pakai "Salin sebagai teks".') : undefined; }
+    case 'unduh-laporan': return kirimLaporan(a, false);
+    case 'bagikan-laporan': return kirimLaporan(a, true);
     case 'salin-progres': $('#teks-progres').value = JSON.stringify(dataEkspor()); return salin($('#teks-progres').value, 'Progres sudah disalin.', '#teks-progres');
     case 'impor-teks': return impor($('#teks-progres').value);
     case 'ai-hapus': db.soalAI = db.soalAI.filter(s => s.id !== n); simpan(); bangunBank(); return gambar();
