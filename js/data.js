@@ -66,7 +66,7 @@ export function susunBank(mentah, soalTambahan = []) {
     pilihanMinggu: daftar('pilihan_minggu', [2, 4, 8, 12]), pilihanSesi: daftar('pilihan_sesi_per_minggu', [2, 3, 4, 5]).filter(n => n >= 1 && n <= 7),
   };
   const level = bacaCSV(mentah.level).map(l => ({ ...l, level: +l.level, kelas_minimal: +l.kelas_minimal || 1 })).sort((a, b) => a.level - b.level);
-  const mapel = bacaCSV(mentah.mapel).filter(m => m.status === 'aktif').map(m => ({ ...m, warna: /^#[0-9a-f]{6}$/i.test(m.warna) ? m.warna : '#B3261E' }));
+  const mapel = bacaCSV(mentah.mapel).filter(m => m.status === 'aktif').map(m => ({ ...m, warna: /^#[0-9a-f]{6}$/i.test(m.warna) ? m.warna : '#4A2740', ceria: /^#[0-9a-f]{6}$/i.test(m.warna_ceria) ? m.warna_ceria : '#EE9A5B' }));
   const namaMapel = new Set(mapel.map(m => m.nama));
   const semua = [...bacaCSV(mentah.soal).filter(s => s.status === 'aktif'), ...soalTambahan];
   const soal = {}, topik = {};
@@ -82,7 +82,7 @@ export function susunBank(mentah, soalTambahan = []) {
   for (const b of bacaCSV(mentah.topik)) {
     const t = topik[idTopik(b)];
     if (!t) continue;
-    t.deskripsi = b.deskripsi; t.tujuan = b.tujuan || ''; t.cp = b.cp_resmi || ''; t.target = b.target_level !== '' && !isNaN(+b.target_level) ? +b.target_level : aturan.target; t.saran = pecah(b.saran_kegiatan);
+    t.deskripsi = b.deskripsi; t.ikon = b.ikon || ''; t.tujuan = b.tujuan || ''; t.cp = b.cp_resmi || ''; t.target = b.target_level !== '' && !isNaN(+b.target_level) ? +b.target_level : aturan.target; t.saran = pecah(b.saran_kegiatan);
     for (let i = 1; i <= 5; i++) if (b[`contoh_${i}`]) t.contoh[i] = b[`contoh_${i}`];
   }
   const umpan = {};

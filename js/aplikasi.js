@@ -4,7 +4,7 @@ import { bentuk, opsi, pasangan, periksa, kunciTampil, faseDari, TIPE } from './
 import { pecah } from './csv.js';
 import * as M from './mesin.js';
 import * as S from './simpanan.js';
-import { esc, tangga, gambarSoal } from './gambar.js';
+import { esc, tangga, gambarSoal, kebun, gambarMapel, gambarTopik, tunas } from './gambar.js';
 import { lembar, lembarMenu } from './cetak.js';
 import * as R from './rencana.js';
 import { siapkanPola, buatPermintaan, bacaBalasanAI, mintaServer, APLIKASI_AI } from './ai.js';
@@ -302,7 +302,7 @@ async function impor(teks) {
 /* ---------- Cari atau buat soal ---------- */
 let aiForm = null;
 const CONTOH_CARI = ['EYD dan tanda baca kelas 3', 'Perkalian cerita sehari-hari kelas 3', 'Bagian tumbuhan kelas 4', 'Simple present kelas 6'];
-function formAwal() { return { cari: '', kelas: pilih.kelas, mapel: pilih.mapel, topik: 'lain', lain: '', level: 2, jumlah: 5, balasan: '', dicari: false }; }
+function formAwal() { return { cari: '', kelas: pilih.kelas, mapel: pilih.mapel, topik: 'lain', lain: '', level: 2, jumlah: 5, balasan: '', dicari: false, saring: '' }; }
 function dataAI() {
   const t = bank.topik[aiForm.topik], l = infoLevel(+aiForm.level), kelas = t ? t.kelas : +aiForm.kelas, nama = t ? t.nama : aiForm.lain.trim();
   if (!nama) throw new Error('Tulis dulu topik yang dicari.');
@@ -328,11 +328,28 @@ function cariSoal() {
   ai = { hasil: null, pesan: '', sibuk: false }; gambar();
   $('#ai-hasil-cari')?.scrollIntoView({ block: 'nearest' });
 }
+// Kartu topik bergambar, dengan kemajuan anak di topik itu. Satu ketukan langsung mulai berlatih.
+function kartuTopik(t) {
+  const m = bank.mapel.find(x => x.nama === t.mapel), p = profil(), level = M.levelTopik(t), sudah = p && M.posisi(p, t) !== null, lewat = sudah ? level.filter(l => l <= M.posisi(p, t)).length : 0;
+  return `<button class="topik" data-aksi="latih" data-n="${esc(t.id)}" style="--c:${m.ceria}"><span class="topik-gambar">${gambarTopik(t.ikon, gambarMapel(m))}<i>Kelas ${t.kelas}</i></span><span class="topik-isi"><small>${esc(t.mapel)}</small><b>${esc(t.nama)}</b><span class="topik-maju" role="img" aria-label="${lewat} dari ${level.length} level sudah dilewati">${level.map((_, i) => `<i class="${i < lewat ? 'ya' : ''}"></i>`).join('')}</span><span class="topik-kaki"><small>${Object.values(t.perLevel).flat().length} soal</small><em>${sudah ? 'Lanjutkan' : 'Mulai'}</em></span></span></button>`;
+}
 const daftarCocok = () => {
   const ada = aiForm.cari.trim().length > 2 ? cocokkan(aiForm.cari, bank, +aiForm.kelas) : [];
   if (!ada.length) return aiForm.dicari ? '<p>Topik ini belum ada di bank soal. Buat soal barunya dengan AI di bawah.</p>' : '';
-  return `<h2>Sudah ada, bisa langsung dikerjakan</h2><div class="daftar">${ada.map(t => `<button class="kartu" data-aksi="pilih-topik" data-n="${esc(t.id)}"><b>${esc(t.nama)}</b><span>${esc(t.deskripsi || 'Soal buatan AI yang tersimpan di perangkat ini.')}</span><small>${esc(t.mapel)} · Kelas ${t.kelas} · ${Object.values(t.perLevel).flat().length} soal</small></button>`).join('')}</div>`;
+  return `<h2>Sudah ada, bisa langsung dikerjakan</h2><div class="rak">${ada.map(kartuTopik).join('')}</div>`;
 };
+// Jelajah: mata pelajaran dan topik untuk satu kelas
+function jelajah() {
+  const f = aiForm, k = +f.kelas, semua = Object.values(bank.topik).filter(t => t.kelas === k), mapel = bank.mapel.filter(m => semua.some(t => t.mapel === m.nama));
+  if (!mapel.some(m => m.nama === f.saring)) f.saring = '';
+  const tampil = mapel.flatMap(m => semua.filter(t => t.mapel === m.nama)).filter(t => !f.saring || t.mapel === f.saring), p = profil(), minggu = M.tambahHari(M.hariIni(), -6), baru = (p?.riwayat || []).filter(x => x.hari >= minggu);
+  return `${baru.length ? `<div class="angka"><p><b>${baru.length}</b>latihan minggu ini</p><p><b>${baru.reduce((n, x) => n + x.dijawab, 0)}</b>soal dikerjakan</p><p><b>${M.laporan(p, bank).dikuasai.length}</b>topik dikuasai</p></div>` : ''}
+  <div class="judul-baris"><h2>Jelajahi kelas ${k}</h2><div class="pil" role="group" aria-label="Pilih kelas">${[1, 2, 3, 4, 5, 6].map(n => `<button data-aksi="jelajah-kelas" data-n="${n}" aria-pressed="${n === k}" aria-label="Kelas ${n}">${n}</button>`).join('')}</div></div>
+  <div class="ubin" role="group" aria-label="Mata pelajaran">${mapel.map(m => `<button data-aksi="jelajah-mapel" data-n="${esc(m.nama)}" aria-pressed="${m.nama === f.saring}" style="--c:${m.ceria}">${gambarMapel(m)}<b>${esc(m.nama)}</b></button>`).join('')}</div>
+  <div class="judul-baris"><h2>${f.saring ? `Topik ${esc(f.saring)}` : 'Topik untuk dilatih'}</h2>${f.saring ? '<button class="tb-teks" data-aksi="jelajah-mapel" data-n="">Tampilkan semua</button>' : ''}</div>
+  <div class="rak">${tampil.map(kartuTopik).join('')}</div>
+  <section class="ajakan"><svg viewBox="0 0 90 100" aria-hidden="true"><circle cx="45" cy="54" r="45" fill="#FFF9EB"/>${tunas(45, 94, 1.05)}</svg><div><h2>Topiknya belum ada?</h2><p>Tulis saja topiknya. Tunas dan AI bantu membuat soal baru.</p></div><button data-aksi="ke-cari">Tulis topik</button></section>`;
+}
 function halamanAI() {
   aiForm ??= formAwal();
   siapkanPola().catch(() => {});
@@ -343,11 +360,14 @@ function halamanAI() {
   const lewatServer = `<p class="jatah">${j.jenis === 'langganan' ? `${esc(bank.aturan.namaPlus)}: sisa <b>${j.sisa} dari ${j.batas}</b> pertanyaan bulan ini.` : habis ? `<b>${j.batas} pertanyaan gratis sudah terpakai.</b> Bank soal tetap gratis tanpa batas.` : `Pertanyaan gratis: sisa <b>${j.sisa} dari ${j.batas}</b>.`}</p>
   ${habis ? `<a class="tb-utama tautan" href="#langganan">${j.jenis === 'langganan' ? 'Lihat langganan' : `Lanjut dengan ${esc(bank.aturan.namaPlus)}`}</a>` : `<form id="form-ai"><button class="tb-utama" ${ai.sibuk ? 'disabled' : ''}>${ai.sibuk ? 'Sedang membuat soal...' : `Buat ${esc(f.jumlah)} soal dengan AI`}</button></form>`}`;
   const lewatAplikasi = `<ol class="urutan"><li>Buka salah satu AI ini. Permintaannya sudah kami siapkan.<div class="baris">${APLIKASI_AI.map(([n], i) => `<button class="tb-utama" data-aksi="ai-buka" data-n="${i}">Buka ${n}</button>`).join('')}</div><small>Kalau kotaknya kosong, tempel saja. Permintaan sudah ikut tersalin.</small></li><li>Salin jawabannya, lalu tempel di sini.<textarea id="ai-balasan" data-ai="balasan" rows="4" aria-label="Jawaban AI" placeholder="Tempel jawaban AI di sini">${esc(f.balasan)}</textarea><div><button class="tb-utama" data-aksi="ai-baca">Periksa soal</button></div></li></ol>`;
-  return `<section class="pita"><div class="isi"><h1>Mau latihan tentang apa?</h1><form id="form-cari" class="cari" role="search"><input id="ai-cari" type="search" data-ai="cari" enterkeyhint="search" maxlength="200" autocomplete="off" aria-label="Topik yang dicari" placeholder="Misalnya: tanda baca" value="${esc(f.cari)}"><button>Cari</button></form><p>Tulis topik, kelas, dan jumlah soal dengan bahasa sehari-hari. Jangan tulis nama anak.</p></div></section>
-  <div class="isi">${f.dicari ? '' : `<div class="contoh-cari" role="group" aria-label="Contoh pencarian">${CONTOH_CARI.map(c => `<button data-aksi="contoh-cari" data-n="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
+  return `<section class="pita sampul"><div class="isi"><div class="sampul-teks"><h1>${profil() && profil().nama !== 'Anakku' ? `Halo ${esc(profil().nama)}, mau` : 'Mau'} belajar apa hari ini?</h1></div>${kebun()}
+  <form id="form-cari" class="cari" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="2.600"/><path d="M15.500 15.500L21 21" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg><input id="ai-cari" type="search" data-ai="cari" enterkeyhint="search" maxlength="200" autocomplete="off" aria-label="Topik yang dicari" aria-describedby="ket-cari" placeholder="Misalnya: tanda baca" value="${esc(f.cari)}"><button>Cari</button></form>
+  <div class="contoh-cari" role="group" aria-label="Contoh pencarian">${CONTOH_CARI.map(c => `<button data-aksi="contoh-cari" data-n="${esc(c)}">${esc(c)}</button>`).join('')}</div><p id="ket-cari" class="ket-cari">Boleh sekalian tulis kelas dan jumlah soal. Jangan tulis nama.</p></div></section>
+  <div class="isi">
   <div id="ai-hasil-cari" aria-live="polite">${daftarCocok()}</div>
-  ${f.dicari ? `<section><h2>Buat soal baru dengan AI</h2><p><b>${esc(f.topik === 'lain' ? f.lain : bank.topik[f.topik].nama)}</b><br>${esc(f.mapel)} · Kelas ${esc(f.kelas)} · Level ${esc(infoLevel(+f.level).nama)} · ${esc(f.jumlah)} soal</p><details class="rincian" ${f.rinci ? 'open' : ''}><summary>Ubah rincian</summary>${rincian}</details>
-  ${server ? `${lewatServer}${bank.aturan.aiSendiri ? `<details class="rincian"><summary>Pakai aplikasi AI sendiri</summary>${lewatAplikasi}</details>` : ''}` : lewatAplikasi}</section>` : ''}
+  ${f.dicari ? '' : `<div id="jelajah">${jelajah()}</div>`}
+  ${f.dicari ? `<section class="kartu-ai"><h2>Buat soal baru dengan AI</h2><p><b>${esc(f.topik === 'lain' ? f.lain : bank.topik[f.topik].nama)}</b><br>${esc(f.mapel)} · Kelas ${esc(f.kelas)} · Level ${esc(infoLevel(+f.level).nama)} · ${esc(f.jumlah)} soal</p><details class="rincian" ${f.rinci ? 'open' : ''}><summary>Ubah rincian</summary>${rincian}</details>
+  ${server ? `${lewatServer}${bank.aturan.aiSendiri ? `<details class="rincian"><summary>Pakai aplikasi AI sendiri</summary>${lewatAplikasi}</details>` : ''}` : lewatAplikasi}</section><button class="tb-teks" data-aksi="jelajah-lagi">← Jelajahi topik lain</button>` : ''}
   ${ai.pesan ? `<p class="kotak-info" role="status">${esc(ai.pesan)}</p>` : ''}
   ${ai.hasil ? `<section><h2>Baca dulu sebelum disimpan</h2><p>AI bisa keliru. Hapus centang pada soal yang kunci jawabannya kurang tepat.</p><ul class="tinjau">${ai.hasil.map((h, i) => `<li><label class="centang"><input type="checkbox" data-tinjau="${i}" ${h.masalah.length ? 'disabled' : h.pakai ? 'checked' : ''}> <span><b>${esc(h.soal.pertanyaan)}</b></span></label>${h.soal.cerita ? `<p>${esc(h.soal.cerita)}</p>` : ''}${h.soal.pilihan ? `<p>Pilihan: ${esc(h.soal.pilihan)}</p>` : ''}<p>Jawaban: ${esc(TIPE[h.soal.tipe_soal] ? kunciTampil(h.soal) : h.soal.jawaban)}</p><p>${esc(h.soal.pembahasan)}</p>${h.masalah.length ? `<p class="galat">Tidak bisa dipakai: ${esc(h.masalah.join(' '))}</p>` : ''}</li>`).join('')}</ul><div class="baris"><button class="tb-utama" data-aksi="ai-simpan" data-n="latih" ${ai.sibuk ? 'disabled' : ''}>Simpan dan kerjakan</button><button class="tb-garis" data-aksi="ai-simpan" ${ai.sibuk ? 'disabled' : ''}>Simpan saja</button></div></section>` : ''}
   ${db.soalAI.length ? `<details class="rincian"><summary>Soal AI tersimpan di perangkat ini (${db.soalAI.length})</summary><ul class="tinjau">${db.soalAI.map(s => `<li><p><b>${esc(s.pertanyaan)}</b><br>${esc(s.topik)} · Level ${esc(s.level)}</p><button class="tb-teks" data-aksi="ai-hapus" data-n="${esc(s.id)}">Hapus soal ini</button></li>`).join('')}</ul></details>` : ''}</div>`;
@@ -517,6 +537,10 @@ async function aksi(a, n, m) {
     case 'ai-hapus': db.soalAI = db.soalAI.filter(s => s.id !== n); simpan(); bangunBank(); return gambar();
     case 'pasang': pasang.prompt(); await pasang.userChoice; pasang = null; return gambar();
     case 'salin-email': return salin(bank.aturan.email, 'Alamat email sudah disalin.');
+    case 'jelajah-kelas': aiForm.kelas = +n; gambar(); return document.querySelector(`[data-aksi=jelajah-kelas][data-n="${n}"]`)?.focus({ preventScroll: true });
+    case 'jelajah-mapel': aiForm.saring = aiForm.saring === n ? '' : n; gambar(); return document.querySelector(`[data-aksi=jelajah-mapel][data-n="${CSS.escape(n)}"]`)?.focus({ preventScroll: true });
+    case 'ke-cari': scrollTo(0, 0); return $('#ai-cari').focus();
+    case 'jelajah-lagi': Object.assign(aiForm, { dicari: false, cari: '' }); ai = { hasil: null, pesan: '', sibuk: ai.sibuk }; gambar(); return scrollTo(0, 0);
     case 'contoh-cari': aiForm.cari = n; return cariSoal();
     case 'pilih-topik': { const t = bank.topik[n]; Object.assign(pilih, { kelas: t.kelas, mapel: t.mapel, topikId: n, mode: 'bertahap' }); return menuju('beranda'); }
     default: if (a.startsWith('ai-')) return aksiAI(a, n);
@@ -526,7 +550,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-aksi
 document.addEventListener('input', e => {
   if (e.target.id === 'jawaban') { kerja.jawab = e.target.value; $('[data-aksi=periksa]').disabled = !siapDiperiksa(); }
   if (e.target.dataset.ai) aiForm[e.target.dataset.ai] = e.target.value;
-  if (e.target.id === 'ai-cari') $('#ai-hasil-cari').innerHTML = daftarCocok();
+  if (e.target.id === 'ai-cari') { $('#ai-hasil-cari').innerHTML = daftarCocok(); if ($('#jelajah')) $('#jelajah').hidden = aiForm.cari.trim().length > 2 && !!$('#ai-hasil-cari').innerHTML; }
   if (e.target.id === 'ai-balasan' && /\]\s*(```)?\s*$/.test(e.target.value)) aksi('ai-baca');
 });
 document.addEventListener('change', async e => {

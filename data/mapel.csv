@@ -1,7 +1,7 @@
-nama,kelas_dari,kelas_sampai,warna,singkatan,bahasa_suara,status,kata_kunci
-Bahasa Indonesia,1,6,#A8492F,Aa,id,aktif,bahasa indonesia | bindo | b indo | indonesia | eyd | ejaan | tanda baca | huruf kapital | huruf besar | kalimat | paragraf | kata | membaca | cerita | dongeng | puisi | pantun | surat | sinonim | antonim | imbuhan | ide pokok | ungkapan | peribahasa
-Matematika,1,6,#2B6673,1+2,id,aktif,matematika | mtk | hitung | berhitung | bilangan | angka | tambah | penjumlahan | kurang | pengurangan | kali | perkalian | bagi | pembagian | pecahan | desimal | persen | luas | keliling | volume | sudut | bangun | kpk | fpb | jam | waktu | uang | diagram | pola
-IPAS,3,6,#4F6F52,IPAS,id,aktif,ipas | ipa | ips | sains | hewan | tumbuhan | tubuh | organ | gaya | energi | listrik | magnet | cahaya | bunyi | cuaca | air | planet | tata surya | rantai makanan | wujud | pancaindra | sejarah | pahlawan | peta | ekonomi | provinsi | gunung
-Pendidikan Pancasila,1,6,#8A5A00,PP,id,aktif,pancasila | ppkn | pkn | sila | aturan | norma | hak | kewajiban | musyawarah | gotong royong | bhinneka | keberagaman | budaya daerah | garuda
-Bahasa Inggris,1,6,#6A4C93,ABC,en,aktif,bahasa inggris | b inggris | inggris | english | bing | vocabulary | grammar | tenses | animals | colours | colors | numbers | family | greeting
-"[mapel lain, misal Muatan Lokal]",1,6,#4A2740,ML,id,nonaktif,
+nama,kelas_dari,kelas_sampai,warna,singkatan,bahasa_suara,status,kata_kunci,warna_ceria
+Bahasa Indonesia,1,6,#A8492F,Aa,id,aktif,bahasa indonesia | bindo | b indo | indonesia | eyd | ejaan | tanda baca | huruf kapital | huruf besar | kalimat | paragraf | kata | membaca | cerita | dongeng | puisi | pantun | surat | sinonim | antonim | imbuhan | ide pokok | ungkapan | peribahasa,#F3AEB6
+Matematika,1,6,#2B6673,1+2,id,aktif,matematika | mtk | hitung | berhitung | bilangan | angka | tambah | penjumlahan | kurang | pengurangan | kali | perkalian | bagi | pembagian | pecahan | desimal | persen | luas | keliling | volume | sudut | bangun | kpk | fpb | jam | waktu | uang | diagram | pola,#8FCBD6
+IPAS,3,6,#4F6F52,IPAS,id,aktif,ipas | ipa | ips | sains | hewan | tumbuhan | tubuh | organ | gaya | energi | listrik | magnet | cahaya | bunyi | cuaca | air | planet | tata surya | rantai makanan | wujud | pancaindra | sejarah | pahlawan | peta | ekonomi | provinsi | gunung,#A5CF86
+Pendidikan Pancasila,1,6,#8A5A00,PP,id,aktif,pancasila | ppkn | pkn | sila | aturan | norma | hak | kewajiban | musyawarah | gotong royong | bhinneka | keberagaman | budaya daerah | garuda,#F4C04A
+Bahasa Inggris,1,6,#6A4C93,ABC,en,aktif,bahasa inggris | b inggris | inggris | english | bing | vocabulary | grammar | tenses | animals | colours | colors | numbers | family | greeting,#C6B2DF
+"[mapel lain, misal Muatan Lokal]",1,6,#4A2740,ML,id,nonaktif,,#EE9A5B
