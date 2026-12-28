@@ -71,13 +71,17 @@ function beranda() {
 }
 
 /* ---------- Rencana: target, asesmen awal, jarak, menu ---------- */
-const TAHAP = [['target', 'Target'], ['asesmen', 'Asesmen awal'], ['jarak', 'Jarak'], ['menu', 'Menu']];
+const LANGKAH = { target: 1, asesmen: 2, jarak: 3 }; // tiga langkah menyiapkan rencana. Navigasi hanya ada di bawah.
 const batangLevel = x => { // hijau: sudah dilewati, kuning: menuju target
   const p = x.posisi ?? 0;
   return `<div class="lv lv-${M.levelTopik(x.topik).length}">${M.levelTopik(x.topik).map(l => `<span class="${l <= p ? 'lv-lewat' : l <= x.target ? 'lv-tuju' : 'lv-nanti'}">${esc(infoLevel(l).nama)}</span>`).join('')}</div>`;
 };
 const hariBesar = t => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('id-ID', { weekday: 'long' }); };
-const tahapan = (kini, isi, judul, ket) => `<section class="pita"><div class="isi"><h1>${judul}</h1><p>${ket}</p></div><div class="tahap" role="navigation" aria-label="Tahap rencana">${TAHAP.map(([h, n]) => `<a href="#${h}" ${h === kini ? 'aria-current="step"' : ''}>${n}</a>`).join('')}</div></section><div class="isi">${isi}</div>`;
+const tahapan = (kini, isi, judul, ket) => {
+  const n = LANGKAH[kini], kembali = { target: ['menu', 'Menu belajar'], asesmen: ['target', 'Target'], jarak: ['asesmen', 'Asesmen awal'] }[kini];
+  const adaKembali = kembali && profil()?.rencana;
+  return `<section class="pita"><div class="isi">${n ? `<p class="langkah-ket">${adaKembali ? `<a href="#${kembali[0]}">← ${kembali[1]}</a>` : ''}<span>Langkah ${n} dari 3</span></p>` : ''}<h1>${judul}</h1><p>${ket}</p></div></section><div class="isi">${isi}</div>`;
+};
 const anakTangga = n => `${n} anak tangga lagi`;
 const menuItem = m => {
   const p = profil(), t = bank.topik[m.topikId], l = infoLevel(M.levelAnak(p, t));
@@ -95,45 +99,43 @@ function kartuRencana() {
 }
 function halamanTarget() {
   const p = profilAda(), r = p.rencana || R.rencanaBaru(bank, p.kelas, M.hariIni());
-  const seg = (nama, d, v, a) => `<h2>${nama}</h2><div class="kelas" role="group" aria-label="${nama}">${d.map(n => `<button data-aksi="${a}" data-n="${n}" aria-pressed="${n === v}">${n}</button>`).join('')}</div>`;
-  const kelas = profil() ? '' : `<h2>Kelas berapa?</h2><div class="kelas" role="group" aria-label="Kelas">${[1, 2, 3, 4, 5, 6].map(k => `<button data-aksi="kelas" data-n="${k}" aria-pressed="${k === pilih.kelas}">${k}</button>`).join('')}</div>`;
-  const satu = t => {
+  const pilihan = (nama, id, d, v, teks) => `<label>${nama}<select id="${id}" data-rencana="${id.slice(2)}">${d.map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${teks(n)}</option>`).join('')}</select></label>`;
+  // Satu topik satu baris: nama di kiri, target di kanan. Penjelasan kurikulum dilipat.
+  const satu = (t, i) => {
     const v = r.target[t.id] ?? 0;
-    const cp = t.cp ? `<details class="cp"><summary>Sesuai kurikulum: ${esc(bersih(t.elemen))}, Fase ${t.fase}</summary><blockquote>${esc(t.cp)}</blockquote></details>` : `<p class="catatan">${esc(bersih(t.elemen))}</p>`;
-    return `<section class="target"><p class="target-mapel">${esc(t.mapel)} · kelas ${t.kelas}</p><h3>${esc(t.nama)}</h3><p>${esc(t.tujuan || t.deskripsi)}</p><div class="lv lv-${M.levelTopik(t).length}" role="group" aria-label="Target ${esc(t.nama)}">${M.levelTopik(t).map(l => `<button data-aksi="set-target" data-n="${esc(t.id)}" data-m="${l}" aria-pressed="${l === v}">${esc(infoLevel(l).nama)}</button>`).join('')}</div>${v ? `<button class="tb-teks" data-aksi="set-target" data-n="${esc(t.id)}" data-m="0">Lewati topik ini</button>` : '<p class="catatan">Dilewati. Ketuk level untuk memakainya.</p>'}${cp}</section>`;
+    return `<li class="${v ? '' : 'lewat'}"><div class="baris-topik"><label for="t-${i}"><b>${esc(t.nama)}</b><span>${esc(t.mapel)}${t.kelas === p.kelas ? '' : ` · kelas ${t.kelas}`}</span></label><select id="t-${i}" data-target="${esc(t.id)}">${M.levelTopik(t).map(l => `<option value="${l}" ${l === v ? 'selected' : ''}>${esc(infoLevel(l).nama)}</option>`).join('')}<option value="0" ${v ? '' : 'selected'}>Lewati</option></select></div>
+    <details class="cp"><summary>Anak akan bisa apa?</summary><p>${esc(t.tujuan || t.deskripsi)}</p>${t.cp ? `<p>Sesuai CP Fase ${t.fase}, elemen ${esc(bersih(t.elemen))}:</p><blockquote>${esc(t.cp)}</blockquote>` : `<p>${esc(bersih(t.elemen))}</p>`}</details></li>`;
   };
-  // Topik kelas anak di atas. Topik lain dari fase yang sama dilipat, kecuali sudah dipilih.
   const semua = R.topikRencana(bank, p.kelas), utama = semua.filter(t => t.kelas === p.kelas || r.target[t.id]), lain = semua.filter(t => !utama.includes(t));
-  const isi = utama.map(satu).join('');
-  const isiLain = lain.length ? `<details class="lainnya-topik"><summary>Topik lain di tahap belajar yang sama (${lain.length})</summary><div class="target-daftar">${lain.map(satu).join('')}</div></details>` : '';
-  return tahapan('target', `${kelas}<details class="arti"><summary>Arti setiap level</summary><ul>${bank.level.filter(l => l.kelas_minimal <= p.kelas).map(l => `<li><b>${esc(l.nama)}</b>: ${esc(l.arti.toLowerCase())}</li>`).join('')}</ul></details><div class="target-daftar">${isi || '<p>Belum ada topik untuk kelas ini.</p>'}</div>${isiLain}
-  ${seg('Selama berapa minggu?', bank.aturan.pilihanMinggu, r.minggu, 'set-minggu')}${seg('Berapa kali seminggu?', bank.aturan.pilihanSesi, r.kali, 'set-kali')}
-  <div class="aksi-bawah"><button class="tb-utama" data-aksi="simpan-target" ${Object.values(r.target).some(Boolean) ? '' : 'disabled'}>Lanjut ke asesmen awal</button></div>`, 'Mau sampai mana, Ayah/Bunda?', `Target ${profil() ? `<b>${esc(p.nama)}</b> ` : ''}sudah terisi. Ketuk level untuk mengubahnya.`);
+  return tahapan('target', `<ul class="daftar-target">${utama.map(satu).join('') || '<li>Belum ada topik untuk kelas ini.</li>'}</ul>
+  <details class="arti"><summary>Arti setiap level</summary><ul>${bank.level.filter(l => l.kelas_minimal <= p.kelas).map(l => `<li><b>${esc(l.nama)}</b>: ${esc(l.arti.toLowerCase())}</li>`).join('')}</ul></details>
+  ${lain.length ? `<details class="arti"><summary>Tambah topik dari kelas lain (${lain.length})</summary><ul class="daftar-target">${lain.map((t, i) => satu(t, utama.length + i)).join('')}</ul></details>` : ''}
+  <div class="waktu-belajar">${profil() ? '' : pilihan('Kelas', 'r-kelas', [1, 2, 3, 4, 5, 6], pilih.kelas, n => `Kelas ${n}`)}${pilihan('Lama belajar', 'r-minggu', bank.aturan.pilihanMinggu, r.minggu, n => `${n} minggu`)}${pilihan('Setiap minggu', 'r-kali', bank.aturan.pilihanSesi, r.kali, n => `${n} kali`)}</div>
+  <button class="tb-utama tb-lanjut" data-aksi="simpan-target" ${Object.values(r.target).some(Boolean) ? '' : 'disabled'}>Lanjut ke asesmen awal</button>`, 'Mau sampai mana, Ayah/Bunda?', `Target ${profil() ? `<b>${esc(p.nama)}</b>, kelas ${p.kelas}, ` : ''}sudah kami isikan. Ubah seperlunya, lalu lanjut.`);
 }
-const belumRencana = kini => tahapan(kini, '<p>Tentukan target dulu, supaya hasil asesmen bisa dibandingkan.</p><a class="tb-utama tautan" href="#target">Tentukan target</a>', 'Mulai dari target', 'Bagian ini terbuka setelah target dipilih.');
 function halamanAsesmen() {
-  const p = profil(); if (!p?.rencana) return belumRencana('asesmen');
+  const p = profil(); if (!p?.rencana) return halamanTarget();
   const d = R.jarakTopik(p, bank), sisa = d.filter(x => x.posisi === null).length;
   return tahapan('asesmen', `<ul class="anak-daftar">${d.map(x => `<li class="${x.posisi === null ? '' : 'beres'}"><div><b>${esc(x.topik.nama)}</b><span>${esc(x.topik.mapel)} · ${x.posisi === null ? `${bank.aturan.tesMin} sampai ${bank.aturan.tesMaks} soal` : `mulai dari level ${esc(infoLevel(M.levelAnak(p, x.topik)).nama)}`}</span></div><button class="${x.posisi === null ? 'tb-utama' : 'tb-teks'}" data-aksi="asesmen" data-n="${esc(x.topik.id)}">${x.posisi === null ? 'Mulai' : 'Ulangi'}</button></li>`).join('')}</ul><p class="catatan">Tidak perlu selesai hari ini. Anak boleh menjawab "Belum tahu", dan tidak ada nilai.</p>${sisa < d.length ? '<a class="tb-utama tautan" href="#jarak">Lihat jarak ke target</a>' : ''}`,
   sisa ? `${sisa} topik menunggu asesmen awal` : 'Asesmen awal selesai', `Berikan layar ini kepada <b>${esc(p.nama)}</b> dan minta mencoba sendiri.`);
 }
 function halamanJarak() {
-  const p = profil(); if (!p?.rencana) return belumRencana('jarak');
+  const p = profil(); if (!p?.rencana) return halamanTarget();
   const d = R.jarakTopik(p, bank), f = R.fokus(p, bank), ada = d.filter(x => x.posisi !== null), belum = d.filter(x => x.posisi === null);
   if (!ada.length) return tahapan('jarak', '<a class="tb-utama tautan" href="#asesmen">Mulai asesmen awal</a>', 'Belum ada hasil untuk dibandingkan', 'Selesaikan asesmen awal minimal satu topik.');
   return tahapan('jarak', `${f.length ? `<div class="jarak-utama"><div>${tanggaTopik(f[0].topik, p)}</div><div><h2>${esc(f[0].topik.nama)}</h2><p>Paling jauh dari target: ${anakTangga(f[0].jarak)}. Tunas menunjukkan tempat berlatih sekarang, bendera menunjukkan target.</p></div></div>` : ''}
   <div class="target-daftar">${ada.map(x => `<section class="target"><h3>${esc(x.topik.nama)}</h3><p>${x.jarak ? `${anakTangga(x.jarak)} menuju ${esc(infoLevel(x.target).nama)}.` : 'Target tercapai. Cukup diulang sesekali.'}</p>${batangLevel(x)}</section>`).join('')}</div><p class="catatan">Hijau: sudah dilewati. Kuning: yang akan dilatih.</p>
-  ${belum.length ? `<p>Belum asesmen awal: ${belum.map(x => esc(x.topik.nama)).join(', ')}. <a href="#asesmen">Lanjutkan asesmen</a></p>` : ''}<div class="baris"><a class="tb-utama tautan" href="#menu">Lihat menu belajar</a><a class="tb-garis tautan" href="#target">Ubah target</a></div>`,
+  ${belum.length ? `<p>Belum asesmen awal: ${belum.map(x => esc(x.topik.nama)).join(', ')}. <a href="#asesmen">Lanjutkan asesmen</a></p>` : ''}<a class="tb-utama tautan tb-lanjut" href="#menu">Lihat menu belajar</a>`,
   f.length ? `${f.length} topik menuju target` : belum.length ? 'Topik yang sudah dicoba mencapai target' : 'Semua target sudah tercapai', `Hasil asesmen dan latihan <b>${esc(p.nama)}</b> dibandingkan dengan target.`);
 }
 function halamanMenu() {
-  const p = profil(); if (!p?.rencana) return belumRencana('menu');
+  const p = profil(); if (!p?.rencana) return halamanTarget();
   const m = menuKini(), w = R.waktu(p, bank, M.hariIni()), f = R.fokus(p, bank), belum = R.jarakTopik(p, bank).filter(x => x.posisi === null).length;
   const info = !f.length ? '' : `<div class="kotak-info ${w.cukup ? 'cukup' : ''}"><p>${w.cukup ? `<b>Waktunya cukup.</b> Perlu sekitar ${w.perlu} sesi lagi, tersedia ${w.tersedia} sesi.` : w.habis ? '<b>Waktu rencana sudah berakhir.</b> Mulai periode baru untuk melanjutkan. Hasil belajar tetap tersimpan.' : `<b>Waktunya kurang.</b> Perlu sekitar ${w.perlu} sesi lagi, tersedia ${w.tersedia} sesi. Pilih yang paling pas:`}</p>${w.cukup ? '' : `<div class="baris">${w.habis ? '<button class="tb-garis" data-aksi="periode-baru">Mulai periode baru</button>' : `${w.saranMinggu ? `<button class="tb-garis" data-aksi="tambah-waktu" data-n="${w.saranMinggu}">Jadikan ${w.saranMinggu} minggu</button>` : ''}<button class="tb-garis" data-aksi="turunkan" data-n="${esc(f[0].topik.id)}">Turunkan target ${esc(f[0].topik.nama)}</button>`}</div>`}</div>`;
   const lain = f.filter(x => !m.some(i => i.topikId === x.topik.id));
   return tahapan('menu', `${info}${belum ? `<p>${belum} topik belum masuk menu karena belum asesmen awal. <a href="#asesmen">Lanjutkan asesmen</a></p>` : ''}
   ${m.length ? `<ol class="menu-hari">${m.map(menuItem).map(i => `<li class="${i.selesai ? 'beres' : ''}"><b>${hariBesar(i.hari)}</b><div><h3>${esc(i.topik.nama)}</h3><p>${i.selesai ? 'Selesai. Terima kasih sudah berlatih!' : esc(i.utama) + '.'}</p>${i.kegiatan ? `<p>Di rumah: ${esc(i.kegiatan)}</p>` : ''}</div>${i.selesai ? '<span class="cap">Selesai</span>' : `<button class="tb-garis" data-aksi="mulai-menu" data-n="${esc(i.topikId)}" data-m="${i.mode}">Mulai</button>`}</li>`).join('')}</ol><p class="catatan">Hari hanya saran dan boleh digeser. Soal lama yang belum tepat otomatis muncul di awal latihan.</p>` : '<p>Menu muncul setelah asesmen awal minimal satu topik.</p>'}
-  ${lain.length ? `<p>Menyusul setelahnya: ${lain.map(x => esc(x.topik.nama)).join(', ')}.</p>` : ''}<div class="baris">${m.length ? '<button class="tb-garis" data-aksi="cetak-menu">Cetak menu</button>' : ''}<a class="tb-teks" href="#target">Ubah target</a></div>`,
+  ${lain.length ? `<p>Menyusul setelahnya: ${lain.map(x => esc(x.topik.nama)).join(', ')}.</p>` : ''}<h2>Atur rencana</h2><ul class="atur"><li><a href="#target">Ubah target</a></li><li><a href="#asesmen">Asesmen awal${belum ? ` (${belum} belum)` : ''}</a></li><li><a href="#jarak">Lihat jarak ke target</a></li>${m.length ? '<li><button data-aksi="cetak-menu">Cetak menu minggu ini</button></li>' : ''}</ul>`,
   f.length || belum ? 'Menu belajar minggu ini' : 'Semua target sudah tercapai', w.habis ? `Rencana ${p.rencana.minggu} minggu untuk <b>${esc(p.nama)}</b>.` : `Minggu ke-${w.mingguKe} dari ${p.rencana.minggu} untuk <b>${esc(p.nama)}</b>, disusun dari jarak ke target.`);
 }
 function tombolSetelahAsesmen(p) {
@@ -481,9 +483,6 @@ async function aksi(a, n, m) {
     case 'latih-lagi': pilih.mode = 'bertahap'; return mulai({ mode: 'bertahap', topikId: db.sesi.topikId, jumlah: pilih.jumlah });
     case 'latih': { const t = bank.topik[n]; Object.assign(pilih, { kelas: t.kelas, mapel: t.mapel, topikId: n, mode: 'bertahap' }); return mulai({ mode: 'bertahap', topikId: n, jumlah: pilih.jumlah }); }
     case 'lanjutkan': siapkan(); return menuju('latihan');
-    case 'set-target': ubahRencana(r => { r.target[n] = +m; }); return document.querySelector(`[data-aksi=set-target][data-n="${CSS.escape(n)}"][data-m="${+m || 1}"]`)?.focus({ preventScroll: true });
-    case 'set-minggu': ubahRencana(r => { r.minggu = +n; }); return document.querySelector(`[data-aksi=set-minggu][data-n="${n}"]`)?.focus({ preventScroll: true });
-    case 'set-kali': ubahRencana(r => { r.kali = +n; }); return document.querySelector(`[data-aksi=set-kali][data-n="${n}"]`)?.focus({ preventScroll: true });
     case 'simpan-target': ubahRencana(() => {}); return menuju('asesmen');
     case 'tambah-waktu': return ubahRencana(r => { r.minggu = +n; });
     case 'turunkan': return ubahRencana(r => { r.target[n] = M.levelTopik(bank.topik[n]).filter(l => l < r.target[n]).pop() ?? 0; });
@@ -529,6 +528,11 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   if (e.target.matches('select[data-ai]')) { aiForm.rinci = true; const id = e.target.id; gambar(); $('#' + id)?.focus(); }
+  if (e.target.dataset.target || e.target.dataset.rencana) {
+    const { id, value } = e.target, { target, rencana } = e.target.dataset, y = scrollY;
+    if (rencana === 'kelas') { pilih.kelas = +value; gambar(); } else ubahRencana(r => { if (target) r.target[target] = +value; else r[rencana] = +value; });
+    scrollTo(0, y); return $('#' + id)?.focus({ preventScroll: true });
+  }
   if (e.target.dataset.tinjau) ai.hasil[+e.target.dataset.tinjau].pakai = e.target.checked;
   if (e.target.id === 'pakai-petunjuk') { kertas.petunjuk = e.target.checked; kertas.html = lembar({ ...kertas, bank, topik: bank.topik[kertas.topikId] }); gambar(); }
   if (e.target.id === 'file-progres' && e.target.files[0]) impor(await e.target.files[0].text());
