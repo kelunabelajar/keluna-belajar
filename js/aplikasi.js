@@ -287,6 +287,8 @@ function halamanAnak() {
   <section class="form"><h2>Pindahkan progres ke perangkat lain</h2><p>Unduh file progres di sini, kirim ke perangkat lain, lalu buka file itu di halaman ini. File berisi nama panggilan anak, jadi simpan baik-baik.</p><div class="baris"><button class="tb-garis" data-aksi="ekspor" ${db.profil.length ? '' : 'disabled'}>Unduh progres</button><button class="tb-garis" data-aksi="salin-progres" ${db.profil.length ? '' : 'disabled'}>Salin sebagai teks</button></div>
   <label>Buka file progres<input type="file" id="file-progres" accept=".json,application/json"></label><label>Atau tempel teks progres<textarea id="teks-progres" rows="3"></textarea></label><button class="tb-garis" data-aksi="impor-teks">Masukkan progres</button></section></div>`;
 }
+// Kode langganan dan hitungan gratis tidak ikut dipindahkan bersama progres anak
+const dataEkspor = () => ({ ...db, sesi: null, kodeAI: '', perangkat: undefined, jatahAI: undefined });
 async function impor(teks) {
   let baru; try { baru = S.rapikanData(JSON.parse(teks)); } catch { baru = null; }
   if (!baru?.profil.length) return kabar('File atau teks ini bukan progres dari aplikasi ini.');
@@ -335,13 +337,15 @@ function halamanAI() {
   const f = aiForm, { mapel, topik, level } = rapikanFormAI(), server = bank.aturan.alamatAI;
   const pil = (id, d, v) => `<select id="${id}" data-ai="${id.slice(3)}">${d.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   const rincian = `<div class="form dua"><label>Kelas${pil('ai-kelas', [1, 2, 3, 4, 5, 6].map(k => [k, k]), f.kelas)}</label><label>Mata pelajaran${pil('ai-mapel', mapel.map(m => [m.nama, m.nama]), f.mapel)}</label><label>Topik${pil('ai-topik', [['lain', 'Sesuai yang diketik'], ...topik.map(t => [t.id, `${t.nama} (kelas ${t.kelas})`])], f.topik)}</label>${f.topik === 'lain' ? `<label>Nama topik<input id="ai-lain" data-ai="lain" maxlength="80" value="${esc(f.lain)}"></label>` : ''}<label>Level${pil('ai-level', level.map(l => [l.level, `${l.nama}: ${l.arti.toLowerCase()}`]), f.level)}</label><label>Jumlah${pil('ai-jumlah', [3, 5, 10].map(k => [k, `${k} soal`]), f.jumlah)}</label></div>`;
-  const lewatServer = `<form id="form-ai">${db.kodeAI ? '' : '<label class="kode">Kode akses dari KELUNA<input id="ai-kode" type="password" autocomplete="off"></label>'}<button class="tb-utama" ${ai.sibuk ? 'disabled' : ''}>${ai.sibuk ? 'Sedang membuat soal...' : `Buat ${f.jumlah} soal dengan AI`}</button>${db.kodeAI ? '<button type="button" class="tb-teks" data-aksi="ai-ganti-kode">Ganti kode akses</button>' : ''}</form>`;
+  const j = jatahKini(), habis = j.sisa <= 0;
+  const lewatServer = `<p class="jatah">${j.jenis === 'langganan' ? `${esc(bank.aturan.namaPlus)}: sisa <b>${j.sisa} dari ${j.batas}</b> pertanyaan bulan ini.` : habis ? `<b>${j.batas} pertanyaan gratis sudah terpakai.</b> Bank soal tetap gratis tanpa batas.` : `Pertanyaan gratis: sisa <b>${j.sisa} dari ${j.batas}</b>.`}</p>
+  ${habis ? `<a class="tb-utama tautan" href="#langganan">${j.jenis === 'langganan' ? 'Lihat langganan' : `Lanjut dengan ${esc(bank.aturan.namaPlus)}`}</a>` : `<form id="form-ai"><button class="tb-utama" ${ai.sibuk ? 'disabled' : ''}>${ai.sibuk ? 'Sedang membuat soal...' : `Buat ${esc(f.jumlah)} soal dengan AI`}</button></form>`}`;
   const lewatAplikasi = `<ol class="urutan"><li>Buka salah satu AI ini. Permintaannya sudah kami siapkan.<div class="baris">${APLIKASI_AI.map(([n], i) => `<button class="tb-utama" data-aksi="ai-buka" data-n="${i}">Buka ${n}</button>`).join('')}</div><small>Kalau kotaknya kosong, tempel saja. Permintaan sudah ikut tersalin.</small></li><li>Salin jawabannya, lalu tempel di sini.<textarea id="ai-balasan" data-ai="balasan" rows="4" aria-label="Jawaban AI" placeholder="Tempel jawaban AI di sini">${esc(f.balasan)}</textarea><div><button class="tb-utama" data-aksi="ai-baca">Periksa soal</button></div></li></ol>`;
   return `<section class="pita"><div class="isi"><h1>Mau latihan tentang apa?</h1><form id="form-cari" class="cari" role="search"><input id="ai-cari" type="search" data-ai="cari" enterkeyhint="search" maxlength="200" autocomplete="off" aria-label="Topik yang dicari" placeholder="Misalnya: tanda baca" value="${esc(f.cari)}"><button>Cari</button></form><p>Tulis topik, kelas, dan jumlah soal dengan bahasa sehari-hari. Jangan tulis nama anak.</p></div></section>
   <div class="isi">${f.dicari ? '' : `<div class="contoh-cari" role="group" aria-label="Contoh pencarian">${CONTOH_CARI.map(c => `<button data-aksi="contoh-cari" data-n="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
   <div id="ai-hasil-cari" aria-live="polite">${daftarCocok()}</div>
   ${f.dicari ? `<section><h2>Buat soal baru dengan AI</h2><p><b>${esc(f.topik === 'lain' ? f.lain : bank.topik[f.topik].nama)}</b><br>${esc(f.mapel)} · Kelas ${esc(f.kelas)} · Level ${esc(infoLevel(+f.level).nama)} · ${esc(f.jumlah)} soal</p><details class="rincian" ${f.rinci ? 'open' : ''}><summary>Ubah rincian</summary>${rincian}</details>
-  ${server ? `${lewatServer}<details class="rincian"><summary>Pakai aplikasi AI sendiri</summary>${lewatAplikasi}</details>` : lewatAplikasi}</section>` : ''}
+  ${server ? `${lewatServer}${bank.aturan.aiSendiri ? `<details class="rincian"><summary>Pakai aplikasi AI sendiri</summary>${lewatAplikasi}</details>` : ''}` : lewatAplikasi}</section>` : ''}
   ${ai.pesan ? `<p class="kotak-info" role="status">${esc(ai.pesan)}</p>` : ''}
   ${ai.hasil ? `<section><h2>Baca dulu sebelum disimpan</h2><p>AI bisa keliru. Hapus centang pada soal yang kunci jawabannya kurang tepat.</p><ul class="tinjau">${ai.hasil.map((h, i) => `<li><label class="centang"><input type="checkbox" data-tinjau="${i}" ${h.masalah.length ? 'disabled' : h.pakai ? 'checked' : ''}> <span><b>${esc(h.soal.pertanyaan)}</b></span></label>${h.soal.cerita ? `<p>${esc(h.soal.cerita)}</p>` : ''}${h.soal.pilihan ? `<p>Pilihan: ${esc(h.soal.pilihan)}</p>` : ''}<p>Jawaban: ${esc(TIPE[h.soal.tipe_soal] ? kunciTampil(h.soal) : h.soal.jawaban)}</p><p>${esc(h.soal.pembahasan)}</p>${h.masalah.length ? `<p class="galat">Tidak bisa dipakai: ${esc(h.masalah.join(' '))}</p>` : ''}</li>`).join('')}</ul><div class="baris"><button class="tb-utama" data-aksi="ai-simpan" data-n="latih" ${ai.sibuk ? 'disabled' : ''}>Simpan dan kerjakan</button><button class="tb-garis" data-aksi="ai-simpan" ${ai.sibuk ? 'disabled' : ''}>Simpan saja</button></div></section>` : ''}
   ${db.soalAI.length ? `<details class="rincian"><summary>Soal AI tersimpan di perangkat ini (${db.soalAI.length})</summary><ul class="tinjau">${db.soalAI.map(s => `<li><p><b>${esc(s.pertanyaan)}</b><br>${esc(s.topik)} · Level ${esc(s.level)}</p><button class="tb-teks" data-aksi="ai-hapus" data-n="${esc(s.id)}">Hapus soal ini</button></li>`).join('')}</ul></details>` : ''}</div>`;
@@ -352,18 +356,62 @@ function bacaHasil(teks, d, tambah = false) {
   const rusak = ai.hasil.filter(h => h.masalah.length).length;
   ai.pesan = `${ai.hasil.length} soal siap dibaca${rusak ? `, ${rusak} tidak sesuai aturan` : ''}.`;
 }
+// Perkiraan sisa jatah untuk tampilan. Hitungan yang berlaku tetap di server.
+function jatahKini() {
+  const g = bank.aturan.gratisAI, j = db.jatahAI, hari = M.hariIni();
+  if (!j) return { jenis: 'gratis', sisa: g, batas: g };
+  if (j.jenis === 'gratis') return { ...j, sisa: Math.max(0, Math.min(g, j.sisa + g - j.batas)), batas: g };
+  return j.bulan !== hari.slice(0, 7) && j.sampai >= hari ? { ...j, sisa: j.batas } : j; // bulan baru, jatah baru
+}
+const simpanJatah = j => { db.jatahAI = { jenis: j.jenis, sisa: j.sisa, batas: j.batas, sampai: j.sampai || '', bulan: M.hariIni().slice(0, 7) }; simpan(); };
 async function buatLewatServer() {
   if (ai.sibuk) return;
-  const kode = $('#ai-kode')?.value.trim() || db.kodeAI || '';
+  let ke = null;
   try {
     const d = dataAI();
     ai = { hasil: null, pesan: 'Sedang membuat soal. Biasanya perlu sekitar satu menit.', sibuk: true }; gambar();
-    await mintaServer(bank.aturan.alamatAI, d, kode, teks => { bacaHasil(teks, d, true); if (kode) { db.kodeAI = kode; simpan(); } if (location.hash === '#ai') gambar(); });
+    const j = await mintaServer(bank.aturan.alamatAI, { ...d, kode: db.kodeAI, perangkat: db.perangkat });
+    simpanJatah(j); bacaHasil(j.teks, d);
   } catch (e) {
-    if (/kode akses/i.test(e.message)) { db.kodeAI = ''; simpan(); }
-    ai.pesan = (ai.hasil ? 'Sebagian soal sudah jadi. ' : '') + (e instanceof TypeError || e instanceof SyntaxError ? 'AI sedang tidak bisa dihubungi. Periksa koneksi, atau pakai aplikasi AI sendiri.' : e.message);
+    const j = jatahKini();
+    if (['habis_gratis', 'habis_langganan', 'berakhir', 'kode_salah'].includes(e.alasan)) { simpanJatah({ ...j, sisa: 0 }); ke = 'langganan'; plus.pesan = e.message; }
+    ai.pesan = e instanceof TypeError || e instanceof SyntaxError ? 'AI sedang tidak bisa dihubungi. Periksa koneksi, lalu coba lagi. Bank soal tetap bisa dipakai.' : e.message;
   }
-  ai.sibuk = false; if (location.hash === '#ai') gambar(); else kabar(ai.pesan);
+  ai.sibuk = false;
+  if (location.hash !== '#ai') return kabar(ai.pesan);
+  if (ke) { ai.pesan = ''; return menuju(ke); }
+  gambar();
+}
+
+/* ---------- Langganan ---------- */
+let plus = { pesan: '', kode: '', sibuk: false };
+const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
+function tombolBayar(paket, harga, tautan, kelas) {
+  const a = bank.aturan, teks = `Halo KELUNA, saya ingin berlangganan ${a.namaPlus} ${paket} (${rupiah(harga)}).`;
+  const ke = tautan || (a.wa ? `https://wa.me/${a.wa}?text=${encodeURIComponent(teks)}` : 'https://www.instagram.com/keluna.flc/');
+  return `<a class="${kelas} tautan" href="${esc(ke)}" target="_blank" rel="noopener">Pilih ${paket}</a>`;
+}
+function halamanLangganan() {
+  const a = bank.aturan, j = jatahKini(), aktif = db.kodeAI && j.jenis === 'langganan' && j.sampai >= M.hariIni(), hemat = Math.round(100 - (100 * a.hargaTahun) / (12 * a.hargaBulan));
+  const cara = a.bayarBulan || a.bayarTahun ? 'Bayar lewat tautan pembayaran.' : a.wa ? 'Kirim pesan lewat WhatsApp, lalu bayar sesuai petunjuk KELUNA.' : 'Kirim pesan ke Instagram @keluna.flc, lalu bayar sesuai petunjuk KELUNA.';
+  if (!a.alamatAI) return `<section class="pita"><div class="isi"><h1>${esc(a.namaPlus)} segera hadir</h1><p>Pembuat soal AI langsung sedang disiapkan. Belum ada yang perlu dibayar.</p></div></section><div class="isi"><p>Bank soal, target, menu belajar, laporan, dan lembar cetak bisa dipakai gratis sekarang.</p><a class="tb-utama tautan" href="#beranda">Mulai latihan</a></div>`;
+  return `<section class="pita"><div class="isi"><h1>${aktif ? `${esc(a.namaPlus)} Ayah/Bunda` : `Buat soal sesuai kebutuhan anak dengan ${esc(a.namaPlus)}`}</h1><p>${aktif ? `Sisa <b>${j.sisa} dari ${j.batas}</b> pertanyaan bulan ini. Berlaku sampai <b>${esc(tgl(j.sampai))}</b>.` : `${a.jatahPlus} pertanyaan AI setiap bulan, sampai 10 soal per pertanyaan. Untuk semua anak di perangkat ini.`}</p></div></section>
+  <div class="isi">${plus.pesan ? `<p class="kotak-info" role="status">${esc(plus.pesan)}</p>` : ''}
+  <div class="paket"><section><h2>1 bulan</h2><p class="harga">${rupiah(a.hargaBulan)}</p><p>${a.jatahPlus} pertanyaan, sampai ${a.jatahPlus * 10} soal baru.</p>${tombolBayar('1 bulan', a.hargaBulan, a.bayarBulan, 'tb-garis')}</section>
+  <section class="unggul"><h2>1 tahun</h2><p class="harga">${rupiah(a.hargaTahun)}</p><p>${a.jatahPlus} pertanyaan setiap bulan selama 12 bulan. Setara ${rupiah(Math.round(a.hargaTahun / 12 / 100) * 100)} per bulan${hemat > 0 ? `, hemat ${hemat}%` : ''}.</p>${tombolBayar('1 tahun', a.hargaTahun, a.bayarTahun, 'tb-utama')}</section></div>
+  <section><h2>Cara berlangganan</h2><ol><li>Pilih paket di atas.</li><li>${cara}</li><li>Masukkan kode yang dikirim KELUNA di bawah ini.</li></ol>
+  <form id="form-kode" class="form"><label>Kode langganan<input id="kode-langganan" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="KLN-XXXX-XXXX" value="${esc(plus.kode)}" required></label><button class="tb-utama" ${plus.sibuk ? 'disabled' : ''}>${plus.sibuk ? 'Memeriksa...' : aktif ? 'Ganti kode' : 'Aktifkan'}</button></form></section>
+  <section><h2>Yang tetap gratis</h2><p>Semua bank soal, target, asesmen awal, menu belajar, laporan, dan lembar cetak. Anak tetap bisa berlatih tanpa berlangganan.</p><h2>Yang perlu diketahui</h2><ul><li>Tidak diperpanjang otomatis. Setelah masa berlaku habis, tidak ada tagihan lagi.</li><li>Jatah yang tidak terpakai tidak dipindahkan ke bulan berikutnya.</li><li>Jika AI gagal membuat soal, jatah tidak berkurang.</li><li>AI bisa keliru. Baca dulu soalnya sebelum diberikan ke anak.</li></ul></section></div>`;
+}
+async function aktifkanKode() {
+  const kode = $('#kode-langganan').value.trim().toUpperCase();
+  if (!kode || plus.sibuk) return;
+  plus = { pesan: '', kode, sibuk: true }; gambar();
+  try {
+    const j = await mintaServer(bank.aturan.alamatAI, { aksi: 'cek', kode });
+    db.kodeAI = kode; simpanJatah(j); plus = { pesan: `${bank.aturan.namaPlus} sudah aktif. Terima kasih, Ayah/Bunda!`, kode: '', sibuk: false };
+  } catch (e) { plus = { pesan: e.alasan ? e.message : 'Kode belum bisa diperiksa. Periksa koneksi, lalu coba lagi.', kode, sibuk: false }; }
+  gambar();
 }
 async function aksiAI(a, n) {
   try {
@@ -373,7 +421,6 @@ async function aksiAI(a, n) {
       window.open(alamat.endsWith('=') ? alamat + encodeURIComponent(teks) : alamat, '_blank', 'noopener');
       await salinan; return kabar(`${nama} dibuka. Permintaan juga sudah disalin.`);
     }
-    if (a === 'ai-ganti-kode') db.kodeAI = '';
     if (a === 'ai-baca') bacaHasil(aiForm.balasan, dataAI());
     if (a === 'ai-simpan') {
       const baru = ai.hasil.filter(h => h.pakai && !h.masalah.length).map(h => h.soal);
@@ -391,9 +438,9 @@ async function aksiAI(a, n) {
 const PRINSIP = [['Naik sedikit demi sedikit', 'Soal bergerak dari mengingat, memahami, memakai, sampai memecahkan masalah. Lihat nama anak tangganya.', 'Taksonomi Bloom revisi'], ['Sedikit di atas kemampuan, dengan bantuan', 'Tes awal mencari titik mulai. Jika kesulitan, anak mendapat petunjuk 1, petunjuk 2, lalu contoh sebelum pembahasan dibuka.', 'Zona perkembangan proksimal, Vygotsky'], ['Dekat dengan benda nyata', 'Soal memakai gambar, benda, dan cerita sehari-hari.', 'Tahap operasional konkret, Piaget'], ['Mantap dulu, baru naik', 'batas', 'Mastery learning'], ['Satu hal dalam satu waktu', 'Satu soal per layar, kalimat pendek, tanpa hiasan yang mengganggu.', 'Teori beban kognitif'], ['Diulang dengan jarak', 'ulang', 'Spaced repetition'], ['Menghargai usaha', 'Pujian ditujukan pada usaha dan cara berpikir. Anak tidak melihat nilai atau peringkat.', 'Growth mindset']];
 function lainnya() {
   const a = bank.aturan, ganti = { batas: `Anak naik level setelah ${a.batasNaik}% soal dalam satu set dijawab tepat. Jika belum, ada soal penguatan.`, ulang: `Soal yang belum tepat muncul lagi di sesi berikutnya, lalu setelah ${a.jarakUlang.slice(1).join(' dan ')} hari.` };
-  return `<div class="isi"><h1>Lainnya</h1><div class="daftar tiga"><a class="kartu" href="#ai"><b>Cari atau buat soal</b><span>Ketik topik apa saja. Jika belum ada, AI membantu membuatnya.</span></a><a class="kartu" href="periksa.html"><b>Periksa bank soal</b><span>Untuk pengelola yang menambah soal lewat spreadsheet.</span></a>${pasang ? '<button class="kartu" data-aksi="pasang"><b>Pasang di layar utama</b><span>Buka seperti aplikasi, juga saat tanpa internet.</span></button>' : '<div class="kartu"><b>Pasang di layar utama</b><span>Buka menu browser, lalu pilih "Tambahkan ke layar utama". Di iPhone, ketuk tombol Bagikan dulu.</span></div>'}</div>
+  return `<div class="isi"><h1>Lainnya</h1><div class="daftar tiga"><a class="kartu" href="#ai"><b>Cari atau buat soal</b><span>Ketik topik apa saja. Jika belum ada, AI membantu membuatnya.</span></a>${a.alamatAI ? `<a class="kartu" href="#langganan"><b>${esc(a.namaPlus)}</b><span>Lihat paket, sisa pertanyaan AI, atau masukkan kode langganan.</span></a>` : ''}<a class="kartu" href="periksa.html"><b>Periksa bank soal</b><span>Untuk pengelola yang menambah soal lewat spreadsheet.</span></a>${pasang ? '<button class="kartu" data-aksi="pasang"><b>Pasang di layar utama</b><span>Buka seperti aplikasi, juga saat tanpa internet.</span></button>' : '<div class="kartu"><b>Pasang di layar utama</b><span>Buka menu browser, lalu pilih "Tambahkan ke layar utama". Di iPhone, ketuk tombol Bagikan dulu.</span></div>'}</div>
   <section><h2>Mengapa latihannya dibuat seperti ini?</h2><dl class="prinsip">${PRINSIP.map(([j, i, s]) => `<div><dt>${j}</dt><dd>${esc(ganti[i] || i)}<small>${s}</small></dd></div>`).join('')}</dl></section>
-  <section><h2>Privasi anak</h2><p>Nama panggilan dan progres anak hanya tersimpan di perangkat ini. Aplikasi ini tidak punya akun dan tidak mengirim progres ke mana pun. Jika data browser dihapus, progres ikut hilang. Unduh cadangannya di halaman Anak.</p></section>
+  <section><h2>Privasi anak</h2><p>Nama panggilan dan progres anak hanya tersimpan di perangkat ini. Aplikasi ini tidak punya akun dan tidak mengirim progres anak ke mana pun. Jika data browser dihapus, progres ikut hilang. Unduh cadangannya di halaman Anak.</p><p>Jika memakai pembuat soal AI, yang dikirim adalah ketikan pencarian, pilihan kelas dan topik, kode langganan, serta kode acak perangkat untuk menghitung jatah. Nama dan progres anak tidak dikirim.</p></section>
   <section><h2>Isi dan kurikulum</h2><p>${esc(a.dasar)}</p><p>Kutipan CP bisa dibaca di halaman Target. Tanda [cek CP resmi] berarti bagian itu belum dicocokkan dengan dokumen resmi. Aplikasi ini pendamping belajar, bukan pengganti guru atau penilaian resmi sekolah.</p><p>Dibuat oleh KELUNA Family Learning Center, @keluna.flc.</p></section></div>`;
 }
 async function salin(teks, pesan, cadangan) {
@@ -401,7 +448,7 @@ async function salin(teks, pesan, cadangan) {
 }
 
 /* ---------- Pengatur halaman ---------- */
-const HALAMAN = { target: halamanTarget, asesmen: halamanAsesmen, jarak: halamanJarak, menu: halamanMenu, beranda, latihan, lembar: cetak, laporan: halamanLaporan, anak: halamanAnak, ai: halamanAI, lainnya };
+const HALAMAN = { target: halamanTarget, asesmen: halamanAsesmen, jarak: halamanJarak, menu: halamanMenu, beranda, latihan, lembar: cetak, laporan: halamanLaporan, anak: halamanAnak, ai: halamanAI, langganan: halamanLangganan, lainnya };
 let halamanLalu = null;
 function gambar() {
   if (!bank) return; // soal masih dimuat
@@ -411,7 +458,7 @@ function gambar() {
   if (!isi) { h = 'beranda'; isi = beranda(); history.replaceState(null, '', '#beranda'); }
   layar.innerHTML = isi;
   document.body.dataset.halaman = h;
-  document.querySelectorAll('nav a').forEach(a => (a.getAttribute('href') === '#' + ({ ai: 'lainnya', lembar: kertas?.menu ? 'menu' : 'beranda', target: 'menu', asesmen: 'menu', jarak: 'menu' }[h] || h) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('nav a').forEach(a => (a.getAttribute('href') === '#' + ({ ai: 'lainnya', langganan: 'lainnya', lembar: kertas?.menu ? 'menu' : 'beranda', target: 'menu', asesmen: 'menu', jarak: 'menu' }[h] || h) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   $('#chip-anak').textContent = profil()?.nama || '+ Anak';
   if (h !== halamanLalu) { scrollTo(0, 0); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
   halamanLalu = h;
@@ -463,8 +510,8 @@ async function aksi(a, n, m) {
     case 'pakai': db.aktif = n; db.sesi = null; kerja = null; pilih.kelas = profil().kelas; simpan(); return gambar();
     case 'ubah': ubahId = n; gambar(); return $('#nama-anak').focus();
     case 'hapus': { const p = db.profil.find(x => x.id === n); if (!(await tanya(`Hapus profil ${p.nama}?`, 'Semua progres anak ini di perangkat ini akan hilang dan tidak bisa dikembalikan.', 'Hapus profil'))) return; db.profil = db.profil.filter(x => x.id !== n); if (db.sesi?.profilId === n) { db.sesi = null; kerja = null; } if (db.aktif === n) db.aktif = db.profil[0]?.id ?? null; if (ubahId === n) ubahId = null; simpan(); return gambar(); }
-    case 'ekspor': { const u = URL.createObjectURL(new Blob([JSON.stringify({ ...db, sesi: null, kodeAI: '' })], { type: 'application/json' })), l = Object.assign(document.createElement('a'), { href: u, download: `progres-belajar-${M.hariIni()}.json` }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); return dalamBingkai ? kabar('Jika file tidak terunduh, pakai "Salin sebagai teks".') : undefined; }
-    case 'salin-progres': $('#teks-progres').value = JSON.stringify({ ...db, sesi: null, kodeAI: '' }); return salin($('#teks-progres').value, 'Progres sudah disalin.', '#teks-progres');
+    case 'ekspor': { const u = URL.createObjectURL(new Blob([JSON.stringify(dataEkspor())], { type: 'application/json' })), l = Object.assign(document.createElement('a'), { href: u, download: `progres-belajar-${M.hariIni()}.json` }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); return dalamBingkai ? kabar('Jika file tidak terunduh, pakai "Salin sebagai teks".') : undefined; }
+    case 'salin-progres': $('#teks-progres').value = JSON.stringify(dataEkspor()); return salin($('#teks-progres').value, 'Progres sudah disalin.', '#teks-progres');
     case 'impor-teks': return impor($('#teks-progres').value);
     case 'ai-hapus': db.soalAI = db.soalAI.filter(s => s.id !== n); simpan(); bangunBank(); return gambar();
     case 'pasang': pasang.prompt(); await pasang.userChoice; pasang = null; return gambar();
@@ -492,6 +539,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'form-cari') return cariSoal();
   if (e.target.id === 'form-ai') return buatLewatServer();
+  if (e.target.id === 'form-kode') return aktifkanKode();
   if (e.target.id !== 'form-anak') return;
   const nama = $('#nama-anak').value.trim(), kelas = +$('#kelas-anak').value, u = db.profil.find(p => p.id === ubahId);
   if (!nama) return;

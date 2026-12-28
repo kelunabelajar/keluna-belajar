@@ -31,15 +31,11 @@ export function bacaBalasanAI(teks, d) {
     return { soal, ...validasiSoal(soal) };
   });
 }
-// Meminta soal ke server AI. Server melayani paling banyak 5 soal sekali minta,
-// jadi 10 soal diminta dalam dua tahap. adaHasil dipanggil setiap satu tahap selesai.
-export async function mintaServer(alamat, d, kode, adaHasil) {
-  for (let sisa = d.jumlah; sisa > 0; sisa -= 5) {
-    // text/plain dipakai supaya Google Apps Script mau menerima permintaan dari browser
-    const r = await fetch(alamat, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...d, jumlah: Math.min(5, sisa), kode }) });
-    const j = await r.json();
-    if (j.galat) throw new Error(j.galat);
-    if (/^\s*\[\s*\]\s*$/.test(j.teks)) throw new Error('Permintaan ini belum bisa dibuatkan soal. Coba tulis nama pelajaran atau topiknya.');
-    adaHasil(j.teks);
-  }
+// Bicara dengan server AI. Galat membawa "alasan" supaya tampilan tahu harus ke mana.
+export async function mintaServer(alamat, isi) {
+  // text/plain dipakai supaya Google Apps Script mau menerima permintaan dari browser
+  const r = await fetch(alamat, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(isi) });
+  const j = await r.json();
+  if (j.galat) throw Object.assign(new Error(j.galat), { alasan: j.alasan || '', sisa: j.sisa });
+  return j;
 }

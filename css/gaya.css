@@ -79,6 +79,9 @@ dialog{border:0;border-radius:1rem;background:var(--latar);color:var(--tinta);ma
 .contoh-cari{display:flex;flex-wrap:wrap;gap:.5rem}.contoh-cari button{min-height:2.900rem;border:2px solid var(--garis);border-radius:99px;background:none;padding:.2rem 1rem}
 .rincian{margin:.6rem 0 1rem}.rincian summary{min-height:2.750rem;padding:.5rem 0;cursor:pointer;font-weight:700}.kode{display:grid;gap:.25rem;font-weight:700;max-width:22rem;margin-bottom:.8rem}
 :is(.kode input,.urutan textarea){width:100%;min-height:3rem;border:2px solid var(--garis);border-radius:.6rem;padding:.5rem .8rem;background:var(--latar)}
+/* Langganan */
+.paket{display:grid;gap:1rem;margin-top:1rem}.paket section{border:2px solid var(--garis);border-radius:1rem;padding:1rem 1.250rem 1.250rem}.paket h2{margin:0}.paket .unggul{border-color:var(--emas);background:var(--lunak)}.harga{font:600 2.300rem/1.1 Fredoka,sans-serif;margin:.4rem 0}.jatah{margin:.4rem 0 .8rem}
+@media(min-width:640px){.paket{grid-template-columns:1fr 1fr;max-width:52rem}}
 /* Rencana belajar */
 .tautan,a.tb-garis,a.tb-utama{display:inline-grid;place-items:center;text-decoration:none}a.tb-utama{color:var(--di-utama)}
 .bendera{fill:#fff}.bendera-tiang{stroke:#fff;stroke-width:4}

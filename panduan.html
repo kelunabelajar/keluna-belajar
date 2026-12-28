@@ -25,16 +25,19 @@
 
 <h2 id="ai">Fitur AI</h2><p>Di halaman "Cari atau buat soal", orang tua mengetik topik. Soal yang sudah ada langsung muncul. Untuk topik baru, AI membuat soalnya.</p>
 <h3>Tanpa pengaturan apa pun</h3><p>Orang tua membuka ChatGPT, Claude, atau Gemini lewat tombol yang tersedia. Permintaannya sudah disiapkan. Jawabannya ditempel kembali ke aplikasi.</p>
-<h3>Menyalakan AI langsung (sekali saja, berbayar sesuai pemakaian)</h3><p>Setelah ini, orang tua cukup menekan "Buat soal dengan AI" dan soalnya muncul di halaman yang sama. Kunci API disimpan di akun Google Anda, bukan di web.</p><ol>
-<li>Buka <code>platform.claude.com</code>, buat akun, isi saldo secukupnya, dan pasang batas belanja bulanan. Buat satu API key, lalu salin.</li>
-<li>Buka <code>script.google.com</code> dan pilih proyek baru. Hapus isinya, lalu tempel seluruh isi file <code>google-apps-script.gs</code>. Simpan.</li>
-<li>Klik ikon gerigi (Project Settings). Di Script Properties, tambahkan dua baris: <code>KUNCI_API</code> berisi API key, dan <code>KODE_AKSES</code> berisi kata sandi untuk orang tua, misalnya <code>tunas2027</code>.</li>
-<li>Klik Deploy, New deployment, lalu pilih jenis Web app. Isi Execute as: Me, dan Who has access: Anyone. Klik Deploy.</li>
-<li>Google meminta izin. Pilih akun Anda. Jika muncul peringatan aplikasi belum diverifikasi, pilih Advanced lalu lanjutkan, karena skrip ini milik Anda sendiri.</li>
-<li>Salin alamat Web app yang diakhiri <code>/exec</code>. Buka alamat itu di browser. Tulisan yang muncul harus "Server AI KELUNA siap."</li>
-<li>Isi alamat itu di baris <code>alamat_ai</code> pada tab Pengaturan atau file <code>data/pengaturan.csv</code>.</li></ol>
-<p>Jangan pernah menulis API key di GitHub, chat, atau spreadsheet. Yang aman dibagikan hanya alamat Web app dan kode akses. Batas bawaan adalah 30 permintaan per hari untuk semua orang tua (10 soal dihitung dua permintaan). Ubah lewat Script Properties <code>BATAS_HARIAN</code>.</p>
-<p>Yang dikirim ke AI adalah ketikan pencarian, kelas, mapel, topik, dan level. Nama dan progres anak tidak dikirim. Model bawaannya mensyaratkan penyimpanan data 30 hari di penyedia AI. Model yang lebih murah bisa dipakai dengan menambah Script Property <code>MODEL</code>, misalnya <code>claude-haiku-5-5</code>.</p>
+<h3>Menyalakan AI langsung (sekali saja)</h3><p>Kunci API ditempel di Google Sheet milik Anda lewat menu, lalu tersimpan di pengaturan tersembunyi. Kunci itu tidak pernah masuk ke aplikasi, GitHub, atau isi lembar.</p><ol>
+<li>Buat kunci API di <code>platform.claude.com</code>, lalu pasang batas belanja bulanan.</li>
+<li>Buka <code>sheets.new</code>. Beri nama "Langganan KELUNA Belajar". Jangan bagikan lembar ini ke orang lain.</li>
+<li>Pilih Ekstensi, lalu Apps Script. Hapus isinya, tempel seluruh isi <code>google-apps-script.gs</code>, lalu simpan.</li>
+<li>Kembali ke Google Sheet dan muat ulang. Tunggu sampai menu <b>KELUNA</b> muncul di atas.</li>
+<li>Pilih KELUNA, "1. Isi kunci API". Google meminta izin sekali. Jika muncul peringatan aplikasi belum diverifikasi, pilih Advanced lalu lanjutkan, karena skrip ini milik Anda. Ulangi menu itu, lalu tempel kuncinya.</li>
+<li>Di Apps Script, pilih Deploy, New deployment, jenis Web app. Isi Execute as: Me, dan Who has access: Anyone. Klik Deploy.</li>
+<li>Buka alamat yang diakhiri <code>/exec</code>. Tulisan yang muncul harus "Server AI KELUNA siap."</li>
+<li>Isi alamat itu di baris <code>alamat_ai</code> pada <code>data/pengaturan.csv</code>.</li></ol>
+<h3>Gratis dan langganan</h3><p>Setiap perangkat mendapat 3 pertanyaan gratis, lalu diarahkan ke halaman langganan. Hitungannya ada di server, di tab Gratis. Orang yang membuka dari browser lain bisa mendapat jatah baru, karena aplikasi ini tidak memakai login. Karena itu ada batas 30 pertanyaan gratis per hari untuk semua orang.</p>
+<p>Saat ada yang membayar: pilih menu KELUNA, "Buat kode langganan 1 bulan" atau "1 tahun", lalu kirim kodenya. Untuk memperpanjang, ubah tanggal <code>berlaku_sampai</code> di tab Pelanggan. Untuk menghentikan, ubah tanggalnya menjadi kemarin. Tab ini berisi data pelanggan, jadi jaga kerahasiaannya.</p>
+<p>Harga, jatah, nomor WhatsApp, dan tautan pembayaran ada di <code>data/pengaturan.csv</code>. Batas harian dan model AI bisa diubah di Script Properties: <code>BATAS_GRATIS_HARIAN</code>, <code>BATAS_HARIAN</code>, dan <code>MODEL</code>. Jika kode server diperbarui, terbitkan lewat Deploy, Manage deployments, Edit, New version, supaya alamatnya tetap sama.</p>
+<p>Yang dikirim ke AI adalah ketikan pencarian, kelas, mapel, topik, dan level. Nama dan progres anak tidak dikirim. Model bawaannya mensyaratkan penyimpanan data 30 hari di penyedia AI.</p>
 
 <h2 id="rancangan">Ringkasan rancangan</h2><h3>Alur</h3><ul><li>Cepat: kelas, lalu mapel dan topik, lalu jumlah soal dan cara. Hasilnya latihan di layar atau lembar cetak.</li><li>Terencana: target, asesmen awal, jarak, menu belajar, latihan, laporan. Target bisa diubah kapan saja dan menu ikut menyesuaikan.</li></ul>
 <div class="gulir"><table><thead><tr><th>Prinsip</th><th>Bentuk nyata di aplikasi</th></tr></thead><tbody>

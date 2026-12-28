@@ -51,9 +51,11 @@ export function susunBank(mentah, soalTambahan = []) {
   const atur = Object.fromEntries(bacaCSV(mentah.pengaturan).map(b => [b.kunci, b.nilai]));
   const angka = (k, bawaan) => (atur[k] !== undefined && atur[k] !== '' && !isNaN(+atur[k]) ? +atur[k] : bawaan);
   const daftar = (k, bawaan) => { const d = pecah(atur[k]).map(Number).filter(n => !isNaN(n)); return d.length ? d : bawaan; };
+  const tautan = t => (/^https:\/\//.test(t || '') ? t : '');
   const aturan = {
     nama: atur.nama_aplikasi || 'KELUNA Belajar', versi: atur.versi_data || '-', tanggal: atur.tanggal_pembaruan || '-',
-    dasar: atur.dasar_kurikulum || '', alamatAI: atur.alamat_ai || '',
+    dasar: atur.dasar_kurikulum || '', alamatAI: atur.alamat_ai || '', gratisAI: angka('batas_gratis_ai', 3), jatahPlus: angka('jatah_langganan', 20), hargaBulan: angka('harga_bulanan', 0), hargaTahun: angka('harga_tahunan', 0),
+    namaPlus: atur.nama_langganan || 'KELUNA Plus', wa: (atur.kontak_wa || '').replace(/\D/g, ''), bayarBulan: tautan(atur.tautan_bayar_bulanan), bayarTahun: tautan(atur.tautan_bayar_tahunan), aiSendiri: atur.izinkan_ai_sendiri === 'ya',
     batasNaik: angka('batas_naik_level', 80), batasTurun: angka('batas_turun_level', 40),
     perSet: Math.max(1, angka('soal_per_set', 5)), pilihanJumlah: daftar('pilihan_jumlah_soal', [5, 10, 15, 20]),
     jumlahBawaan: angka('jumlah_soal_bawaan', 10), tesMin: angka('tes_awal_minimal', 3), tesMaks: angka('tes_awal_maksimal', 5),

@@ -1,84 +1,194 @@
 /**
- * Server kecil untuk fitur "Buat otomatis" (opsional).
- * Kunci API disimpan di Project Settings > Script Properties, BUKAN di file ini dan bukan di aplikasi.
- *
- * Script Properties yang perlu diisi:
- *   KUNCI_API      kunci API dari Claude Console (wajib)
- *   KODE_AKSES     kata sandi yang dibagikan ke orang tua (wajib), misalnya tunas2027
- *   URL_PETUNJUK   opsional, alamat file permintaan_ai.txt jika web Anda pindah
- *   BATAS_HARIAN   jumlah permintaan paling banyak per hari, bawaan 30
- *   MODEL          bawaan claude-opus-5-6
+ * Server AI KELUNA Belajar. Ditempel di Google Sheet lewat Ekstensi > Apps Script.
+ * Setelah disimpan, muat ulang Google Sheet. Menu "KELUNA" akan muncul di atas.
+ * Kunci API diisi lewat menu itu. JANGAN menulis kunci API di dalam kode ini.
  */
-const KOLOM = ['kelas', 'fase', 'mapel', 'topik', 'level', 'nama_level', 'arti_level', 'bloom', 'jumlah'];
+const SITUS = 'https://kelunabelajar.github.io/keluna-belajar/';
+const KOLOM = ['kelas', 'fase', 'mapel', 'topik', 'level', 'nama_level', 'arti_level', 'bloom'];
+const KEPALA = {
+  Pelanggan: ['kode', 'nama', 'berlaku_sampai', 'jatah_per_bulan', 'bulan', 'dipakai', 'catatan'],
+  Gratis: ['perangkat', 'dipakai', 'terakhir'],
+};
 
-// Buka alamat Web app di browser untuk memeriksa apakah server sudah siap
-function doGet() {
-  const p = PropertiesService.getScriptProperties();
-  const kurang = ['KUNCI_API', 'KODE_AKSES'].filter(k => !p.getProperty(k));
-  return ContentService.createTextOutput(kurang.length ? 'Belum lengkap. Isi dulu: ' + kurang.join(', ') : 'Server AI KELUNA siap.');
+/* ---------- Menu di Google Sheet ---------- */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('KELUNA')
+    .addItem('1. Isi kunci API', 'isiKunci').addItem('2. Periksa kesiapan', 'periksaKesiapan').addSeparator()
+    .addItem('Buat kode langganan 1 bulan', 'kodeSebulan').addItem('Buat kode langganan 1 tahun', 'kodeSetahun').addToUi();
 }
+function isiKunci() {
+  const ui = SpreadsheetApp.getUi(), r = ui.prompt('Isi kunci API', 'Tempel kunci API dari Claude Console (diawali sk-ant-):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const kunci = r.getResponseText().trim();
+  if (!/^sk-ant-/.test(kunci)) return ui.alert('Itu bukan kunci API. Kuncinya diawali sk-ant-.');
+  props_().setProperty('KUNCI_API', kunci);
+  siapkanLembar_();
+  ui.alert('Kunci tersimpan dan tidak tampil di lembar mana pun. Lanjut ke Apps Script: Deploy > New deployment > Web app.');
+}
+function periksaKesiapan() { siapkanLembar_(); SpreadsheetApp.getUi().alert(kesiapan_()); }
+function kodeSebulan() { buatKode_(1); }
+function kodeSetahun() { buatKode_(12); }
+function buatKode_(bulan) {
+  const ui = SpreadsheetApp.getUi(), r = ui.prompt('Kode langganan ' + (bulan === 12 ? '1 tahun' : '1 bulan'), 'Nama atau nomor WhatsApp pelanggan (untuk catatan Anda):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  siapkanLembar_();
+  const huruf = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let acak = '';
+  while (acak.length < 8) acak += huruf[parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 6), 16) % huruf.length];
+  const kode = 'KLN-' + acak.slice(0, 4) + '-' + acak.slice(4), sampai = new Date();
+  sampai.setMonth(sampai.getMonth() + bulan);
+  lembar_('Pelanggan').appendRow([kode, r.getResponseText().trim(), tanggal_(sampai), Number(aturan_('jatah_langganan', 20)), '', 0, '']);
+  ui.alert('Kode baru: ' + kode + '\n\nBerlaku sampai ' + tanggal_(sampai) + '. Kirim kode ini ke pelanggan. Kodenya juga tersimpan di tab Pelanggan.');
+}
+
+/* ---------- Permintaan dari aplikasi ---------- */
+function doGet() { return ContentService.createTextOutput(kesiapan_()); }
 function doPost(e) {
   try {
-    return balas({ teks: buatSoal(JSON.parse(e.postData.contents)) });
+    const d = JSON.parse(e.postData.contents);
+    return balas_(d.aksi === 'cek' ? status_(d) : layani_(d));
   } catch (err) {
-    return balas({ galat: err.message || 'Terjadi kendala di server AI.' });
+    return balas_({ galat: err.message || 'Terjadi kendala di server AI.', alasan: err.alasan || '', sisa: err.sisa });
   }
 }
-const balas = isi => ContentService.createTextOutput(JSON.stringify(isi)).setMimeType(ContentService.MimeType.JSON);
+const balas_ = isi => ContentService.createTextOutput(JSON.stringify(isi)).setMimeType(ContentService.MimeType.JSON);
+const props_ = () => PropertiesService.getScriptProperties();
+const tanggal_ = t => Utilities.formatDate(t, 'Asia/Jakarta', 'yyyy-MM-dd');
+const teksTanggal_ = v => (Object.prototype.toString.call(v) === '[object Date]' ? tanggal_(v) : String(v).trim());
+function tolak_(pesan, alasan, sisa) { const e = new Error(pesan); e.alasan = alasan; e.sisa = sisa; return e; }
 
-function buatSoal(d) {
-  const p = PropertiesService.getScriptProperties();
-  const kode = p.getProperty('KODE_AKSES');
-  if (!kode) throw new Error('Server AI belum selesai diatur.');
-  if (String(d.kode || '') !== kode) throw new Error('Kode akses belum tepat.');
+function kesiapan_() {
+  if (!props_().getProperty('KUNCI_API')) return 'Belum siap. Buka Google Sheet, lalu pilih menu KELUNA > 1. Isi kunci API.';
+  if (!props_().getProperty('ID_LEMBAR')) return 'Belum siap. Buka Google Sheet, lalu pilih menu KELUNA > 2. Periksa kesiapan.';
+  return 'Server AI KELUNA siap.';
+}
+function siapkanLembar_() {
+  const b = SpreadsheetApp.getActiveSpreadsheet();
+  props_().setProperty('ID_LEMBAR', b.getId());
+  Object.keys(KEPALA).forEach(n => {
+    if (b.getSheetByName(n)) return;
+    const s = b.insertSheet(n);
+    s.getRange(1, 1, 1, KEPALA[n].length).setValues([KEPALA[n]]).setFontWeight('bold');
+    s.setFrozenRows(1);
+    s.getRange('A:C').setNumberFormat('@'); // teks biasa, supaya tanggal dan kode tidak berubah
+    if (n === 'Pelanggan') s.getRange('E:E').setNumberFormat('@');
+  });
+}
+const lembar_ = n => SpreadsheetApp.openById(props_().getProperty('ID_LEMBAR')).getSheetByName(n);
+// Batas dan jatah dibaca dari file pengaturan aplikasi, supaya cukup diubah di satu tempat
+function aturan_(kunci, bawaan) {
+  const c = CacheService.getScriptCache();
+  let t = c.get('pengaturan');
+  if (!t) { t = UrlFetchApp.fetch(SITUS + 'data/pengaturan.csv').getContentText('UTF-8'); c.put('pengaturan', t, 600); }
+  const b = Utilities.parseCsv(t).filter(x => x[0] === kunci)[0];
+  return b && b[1] !== '' ? b[1] : bawaan;
+}
+function cariBaris_(s, nilai) {
+  const n = s.getLastRow();
+  if (n < 2) return 0;
+  const i = s.getRange(2, 1, n - 1, 1).getValues().findIndex(b => String(b[0]).trim().toUpperCase() === nilai.toUpperCase());
+  return i < 0 ? 0 : i + 2;
+}
+function dikunci_(kerja) {
+  const k = LockService.getScriptLock();
+  k.waitLock(15000);
+  try { const h = kerja(); SpreadsheetApp.flush(); return h; } finally { k.releaseLock(); }
+}
+
+function pelanggan_(kode) {
+  const s = lembar_('Pelanggan'), r = cariBaris_(s, kode);
+  if (!r) throw tolak_('Kode langganan tidak ditemukan. Periksa lagi tulisannya.', 'kode_salah');
+  const v = s.getRange(r, 1, 1, 7).getValues()[0], hari = tanggal_(new Date()), sampai = teksTanggal_(v[2]);
+  if (sampai < hari) throw tolak_('Masa langganan sudah berakhir pada ' + sampai + '.', 'berakhir', 0);
+  const bulan = hari.slice(0, 7), dipakai = teksTanggal_(v[4]).slice(0, 7) === bulan ? Number(v[5]) || 0 : 0;
+  return { s, r, bulan, dipakai, batas: Number(v[3]) || 0, sampai };
+}
+function status_(d) {
+  const p = pelanggan_(String(d.kode || '').trim());
+  return { jenis: 'langganan', sisa: Math.max(0, p.batas - p.dipakai), batas: p.batas, sampai: p.sampai };
+}
+// Memotong satu jatah lebih dulu, lalu dikembalikan jika AI gagal menjawab
+function pakaiJatah_(d) {
+  const kode = String(d.kode || '').trim();
+  return dikunci_(() => {
+    const p = props_(), hari = tanggal_(new Date());
+    const hitung = (nama, batas) => {
+      const x = (p.getProperty(nama) || '').split('|'), n = x[0] === hari ? Number(x[1]) : 0;
+      if (n >= batas) throw tolak_('Pembuat soal AI sedang penuh untuk hari ini. Coba lagi besok, ya.', 'penuh');
+      return () => p.setProperty(nama, hari + '|' + (n + 1));
+    };
+    const catatTotal = hitung('TOTAL_HARI', Number(p.getProperty('BATAS_HARIAN') || 150));
+    if (kode) {
+      const l = pelanggan_(kode);
+      if (l.dipakai >= l.batas) throw tolak_('Jatah bulan ini sudah habis. Jatah baru tersedia bulan depan.', 'habis_langganan', 0);
+      l.s.getRange(l.r, 5, 1, 2).setValues([[l.bulan, l.dipakai + 1]]);
+      catatTotal();
+      return { jenis: 'langganan', sisa: l.batas - l.dipakai - 1, batas: l.batas, sampai: l.sampai, kembalikan: () => dikunci_(() => { const c = l.s.getRange(l.r, 6); c.setValue(Math.max(0, Number(c.getValue()) - 1)); }) };
+    }
+    const id = String(d.perangkat || '');
+    if (!/^[a-z0-9-]{16,40}$/.test(id)) throw new Error('Perangkat tidak dikenali. Muat ulang aplikasi, lalu coba lagi.');
+    const batas = Number(aturan_('batas_gratis_ai', 3)), s = lembar_('Gratis');
+    let r = cariBaris_(s, id);
+    const dipakai = r ? Number(s.getRange(r, 2).getValue()) || 0 : 0;
+    if (dipakai >= batas) throw tolak_('Pertanyaan gratis sudah terpakai semua.', 'habis_gratis', 0);
+    const catatGratis = hitung('GRATIS_HARI', Number(p.getProperty('BATAS_GRATIS_HARIAN') || 30));
+    if (r) s.getRange(r, 2, 1, 2).setValues([[dipakai + 1, hari]]); else { s.appendRow([id, 1, hari]); r = s.getLastRow(); }
+    catatGratis(); catatTotal();
+    return { jenis: 'gratis', sisa: batas - dipakai - 1, batas, kembalikan: () => dikunci_(() => { const c = s.getRange(r, 2); c.setValue(Math.max(0, Number(c.getValue()) - 1)); }) };
+  });
+}
+
+function layani_(d) {
   // Hanya kolom yang dikenal dan pendek yang diterima, supaya server tidak dipakai untuk hal lain
+  const rapi = (v, n) => String(v === undefined || v === null ? '' : v).replace(/[\r\n{}]/g, ' ').trim().slice(0, n);
   const isi = {};
-  KOLOM.forEach(k => {
-    const v = String(d[k] === undefined ? '' : d[k]).replace(/[\r\n{}]/g, ' ').trim();
-    if (!v || v.length > 100) throw new Error('Pilihan soal belum lengkap.');
-    isi[k] = v;
-  });
+  KOLOM.forEach(k => { isi[k] = rapi(d[k], 100); if (!isi[k]) throw new Error('Pilihan soal belum lengkap.'); });
   if (!/^[1-6]$/.test(isi.kelas) || !/^[1-5]$/.test(isi.level)) throw new Error('Kelas atau level tidak dikenal.');
-  isi.catatan = String(d.catatan || isi.topik).replace(/[\r\n{}]/g, ' ').trim().slice(0, 200);
-  isi.jumlah = Math.min(5, Math.max(1, Number(isi.jumlah) || 5)); // server Google membatasi waktu tunggu
-  pakaiJatah(p);
+  isi.catatan = rapi(d.catatan, 200) || isi.topik;
+  const jumlah = Math.min(10, Math.max(1, Math.floor(Number(d.jumlah)) || 5));
+  if (kesiapan_() !== 'Server AI KELUNA siap.') throw new Error('Server AI belum selesai diatur.');
 
-  const pola = UrlFetchApp.fetch(p.getProperty('URL_PETUNJUK') || 'https://kelunabelajar.github.io/keluna-belajar/data/permintaan_ai.txt').getContentText('UTF-8');
-  const permintaan = pola.replace(/\{(\w+)\}/g, (semua, k) => (isi[k] === undefined ? semua : String(isi[k])));
-  const r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
-    method: 'post',
-    contentType: 'application/json',
-    muteHttpExceptions: true,
-    headers: { 'x-api-key': p.getProperty('KUNCI_API'), 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
-    payload: JSON.stringify({
-      model: p.getProperty('MODEL') || 'claude-opus-5-6',
-      max_tokens: 16000,
-      output_config: { effort: 'low' },
-      fallbacks: 'default', // jika model utama menolak, permintaan dicoba di model lain
-      messages: [{ role: 'user', content: permintaan }],
-    }),
+  const jatah = pakaiJatah_(d);
+  try {
+    const soal = mintaAI_(isi, jumlah);
+    if (!soal.length) throw tolak_('Permintaan ini belum bisa dibuatkan soal. Coba tulis nama pelajaran atau topiknya.', 'tidak_cocok');
+    return { teks: JSON.stringify(soal), jenis: jatah.jenis, sisa: jatah.sisa, batas: jatah.batas, sampai: jatah.sampai };
+  } catch (err) {
+    jatah.kembalikan();
+    err.sisa = jatah.sisa + 1;
+    throw err;
+  }
+}
+// 10 soal dibuat sebagai dua permintaan bersamaan, supaya tidak melewati batas waktu Google
+function mintaAI_(isi, jumlah) {
+  const p = props_(), model = p.getProperty('MODEL') || 'claude-opus-5-6';
+  const pola = UrlFetchApp.fetch(SITUS + 'data/permintaan_ai.txt').getContentText('UTF-8');
+  const bagian = jumlah > 5 ? [5, jumlah - 5] : [jumlah];
+  const kirim = bagian.map((n, i) => {
+    const data = Object.assign({}, isi, { jumlah: n });
+    let teks = pola.replace(/\{(\w+)\}/g, (semua, k) => (data[k] === undefined ? semua : String(data[k])));
+    if (bagian.length > 1) teks += '\n\nIni bagian ' + (i + 1) + ' dari 2. ' + (i ? 'Pakai cerita, benda, dan angka yang tidak umum supaya berbeda dari bagian 1.' : 'Pakai cerita dan benda yang paling umum.');
+    const badan = { model, max_tokens: 16000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: teks }] };
+    const kepala = { 'x-api-key': p.getProperty('KUNCI_API'), 'anthropic-version': '2026-10-21' };
+    if (!/haiku/.test(model)) { badan.fallbacks = 'default'; kepala['anthropic-beta'] = 'server-side-fallback-2026-07-01'; } // jika ditolak, dicoba di model lain
+    return { url: 'https://api.anthropic.com/v1/messages', method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: kepala, payload: JSON.stringify(badan) };
   });
-  const status = r.getResponseCode();
+  const hasil = UrlFetchApp.fetchAll(kirim).map(bacaJawaban_), jadi = hasil.filter(h => h.soal);
+  if (!jadi.length) throw hasil[0].galat;
+  return jadi.reduce((a, h) => a.concat(h.soal), []);
+}
+function bacaJawaban_(r) {
+  const status = r.getResponseCode(), gagal = pesan => ({ galat: new Error(pesan) });
   if (status !== 200) {
-    console.error(status + ' ' + r.getContentText().slice(0, 500));
-    throw new Error(status === 401 ? 'Kunci API di server belum benar.' : status === 429 ? 'Layanan AI sedang ramai. Coba lagi beberapa menit lagi.' : 'Layanan AI belum bisa menjawab (kode ' + status + ').');
+    console.error(status + ' ' + r.getContentText().slice(0, 500)); // terlihat di menu Executions
+    return gagal(status === 429 || status === 529 ? 'AI sedang ramai. Coba lagi beberapa menit lagi.' : 'Pembuat soal AI sedang bermasalah (kode ' + status + '). Coba lagi nanti.');
   }
   const j = JSON.parse(r.getContentText());
-  if (j.stop_reason === 'refusal') throw new Error('AI tidak bisa membuat soal untuk topik ini. Coba topik lain.');
-  if (j.stop_reason === 'max_tokens') throw new Error('Jawaban AI terpotong. Coba dengan jumlah soal lebih sedikit.');
-  return j.content.filter(b => b.type === 'text').map(b => b.text).join('');
-}
-
-function pakaiJatah(p) {
-  const kunci = LockService.getScriptLock();
-  kunci.waitLock(10000);
+  if (j.stop_reason === 'refusal') return { soal: [] };
+  if (j.stop_reason === 'max_tokens') return gagal('Jawaban AI terpotong. Coba dengan jumlah soal lebih sedikit.');
+  const t = j.content.filter(b => b.type === 'text').map(b => b.text).join('');
   try {
-    const hari = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
-    const [tgl, n] = (p.getProperty('JATAH') || '').split('|');
-    const dipakai = tgl === hari ? Number(n) : 0;
-    if (dipakai >= Number(p.getProperty('BATAS_HARIAN') || 30)) throw new Error('Jatah soal AI hari ini sudah habis. Coba lagi besok.');
-    p.setProperty('JATAH', hari + '|' + (dipakai + 1));
-  } finally {
-    kunci.releaseLock();
-  }
+    const soal = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1));
+    return Array.isArray(soal) ? { soal } : gagal('Jawaban AI belum terbaca. Coba lagi.');
+  } catch (e) { return gagal('Jawaban AI belum terbaca. Coba lagi.'); }
 }
