@@ -1,24 +1,24 @@
 situasi,teks
 benar_langsung,Tepat! Kamu membaca soalnya dengan teliti.
-benar_langsung,Benar! Caramu berpikir runtut.
+benar_langsung,Benar! Kamu berpikir dengan runtut.
 benar_langsung,Tepat! Latihanmu membuahkan hasil.
-benar_langsung,Benar! Kamu fokus sampai selesai.
-benar_setelah_mencoba,Tepat! Kamu tidak menyerah dan mencoba lagi.
-benar_setelah_mencoba,Berhasil! Petunjuknya kamu pakai dengan baik.
-benar_setelah_mencoba,Benar! Mencoba cara lain itu strategi yang bagus.
-belum_tepat,"Belum tepat. Yuk, lihat petunjuknya dan coba lagi."
-belum_tepat,"Hampir! Baca pelan-pelan, lalu coba cara lain."
-belum_tepat,Belum pas. Salah itu bagian dari belajar.
-lihat_pembahasan,"Soal ini memang menantang. Yuk, pelajari caranya bersama."
-lihat_pembahasan,Terima kasih sudah berusaha. Ini cara menyelesaikannya.
-lihat_pembahasan,"Kamu sudah mencoba. Nanti soal ini kita coba lagi, ya."
-jawaban_dicatat,"Jawabanmu sudah dicatat. Lanjut, ya!"
-jawaban_dicatat,"Terima kasih! Yuk, ke soal berikutnya."
-naik_level,Kamu naik satu anak tangga! Usahamu terlihat.
-naik_level,Anak tangga ini sudah kamu lewati. Lanjut naik!
-penguatan,"Kita kuatkan dulu di anak tangga ini, ya. Coba lagi soal yang tadi belum tepat."
-penguatan,"Sedikit latihan lagi, lalu kita naik bersama."
-kembali_menguatkan,"Kita kuatkan anak tangga sebelumnya dulu, supaya naiknya mantap."
-tuntas,Kamu sampai di puncak tangga topik ini! Terima kasih sudah tekun berlatih.
-selesai,Latihan selesai. Kamu sudah berusaha dengan sungguh-sungguh!
-selesai,"Selesai! Istirahat dulu, lalu ceritakan yang kamu pelajari hari ini."
+benar_langsung,Benar! Kamu tetap fokus sampai selesai.
+benar_setelah_mencoba,Tepat! Kamu tidak menyerah dan mau mencoba lagi.
+benar_setelah_mencoba,Berhasil! Kamu memakai petunjuknya dengan baik.
+benar_setelah_mencoba,Benar! Kamu berani mencoba cara lain.
+belum_tepat,"Jawabanmu belum tepat. Yuk, baca petunjuknya, lalu coba lagi."
+belum_tepat,"Hampir tepat! Baca soalnya pelan-pelan, lalu coba cara lain."
+belum_tepat,"Jawabanmu belum tepat, dan itu tidak apa-apa. Kita semua belajar dari kesalahan."
+lihat_pembahasan,"Soal ini memang menantang. Yuk, kita pelajari caranya bersama."
+lihat_pembahasan,"Terima kasih, kamu sudah berusaha. Begini cara menyelesaikannya."
+lihat_pembahasan,"Kamu sudah mencoba. Lain waktu kita coba lagi soal ini, ya."
+jawaban_dicatat,"Jawabanmu sudah tersimpan. Yuk, kita lanjutkan!"
+jawaban_dicatat,"Terima kasih! Yuk, kita kerjakan soal berikutnya."
+naik_level,Kamu naik satu anak tangga! Usahamu membuahkan hasil.
+naik_level,"Kamu sudah melewati anak tangga ini. Yuk, kita naik lagi!"
+penguatan,"Kita berlatih sebentar lagi di anak tangga ini, ya. Coba lagi soal yang tadi belum tepat."
+penguatan,"Kamu perlu berlatih sedikit lagi. Setelah itu, kita naik bersama."
+kembali_menguatkan,"Kita ulangi dulu anak tangga sebelumnya, ya. Setelah itu, kamu akan lebih siap untuk naik."
+tuntas,Kamu sampai di puncak tangga topik ini! Terima kasih sudah berlatih dengan tekun.
+selesai,Latihanmu sudah selesai. Kamu sudah berusaha dengan sungguh-sungguh!
+selesai,"Latihanmu sudah selesai! Istirahatlah dulu, lalu ceritakan hal yang kamu pelajari hari ini."

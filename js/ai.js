@@ -18,7 +18,7 @@ export function bacaBalasanAI(teks, d) {
   const awal = teks.indexOf('['), akhir = teks.lastIndexOf(']');
   let daftar;
   try { daftar = JSON.parse(teks.slice(awal, akhir + 1)); } catch { daftar = null; }
-  if (awal < 0 || !Array.isArray(daftar) || !daftar.length) throw new Error('Balasan belum terbaca. Salin seluruh balasan AI, dari tanda [ sampai tanda ].');
+  if (awal < 0 || !Array.isArray(daftar) || !daftar.length) throw new Error('Jawaban AI belum terbaca. Salin seluruh jawabannya, mulai dari tanda [ sampai tanda ].');
   const cap = Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const gabung = (x, s) => (Array.isArray(x) ? x.map(String).join(s) : String(x ?? '')).trim();
   return daftar.slice(0, 30).map((m, i) => {

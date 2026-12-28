@@ -1,5 +1,5 @@
 kunci,nilai,keterangan
-versi_data,2.5,Nomor versi yang tampil di bagian bawah aplikasi. Naikkan setiap kali isi diubah.
+versi_data,2.6,Nomor versi yang tampil di bagian bawah aplikasi. Naikkan setiap kali isi diubah.
 tanggal_pembaruan,2026-12-28,Tanggal pembaruan isi. Format: tahun-bulan-hari.
 nama_aplikasi,KELUNA Belajar,Nama yang tampil di aplikasi.
 batas_naik_level,80,Persen jawaban benar dalam satu set supaya naik level.
@@ -21,7 +21,7 @@ maks_topik_fokus,3,Jumlah topik paling banyak dalam menu satu minggu.
 soal_per_sesi_menu,10,Jumlah soal dalam satu sesi menu belajar.
 pilihan_minggu,2 | 4 | 8 | 12,Pilihan lama belajar (minggu).
 pilihan_sesi_per_minggu,2 | 3 | 4 | 5,Pilihan berapa kali belajar dalam seminggu (paling banyak 7).
-dasar_kurikulum,"Kurikulum Merdeka. Capaian Pembelajaran mengikuti Keputusan Kepala BSKAP No. 046/H/KR/2025 (16 Juli 2025). Perubahan tahun 2026 (Keputusan Kepala BKPDM No. 020 Tahun 2026) hanya untuk Pendidikan Agama, yang belum ada di aplikasi ini.",Tampil di halaman Tentang.
+dasar_kurikulum,"Kami memakai Kurikulum Merdeka. Topiknya mengikuti Capaian Pembelajaran dalam Keputusan Kepala BSKAP No. 046/H/KR/2025 (16 Juli 2025). Perubahan Capaian Pembelajaran tahun 2026 (Keputusan Kepala BKPDM No. 020 Tahun 2026) hanya berlaku untuk Pendidikan Agama, dan mata pelajaran tersebut belum tersedia di aplikasi ini.",Tampil di halaman Tentang.
 alamat_ai,,Alamat Web app dari Google (diakhiri /exec). JANGAN isi kunci API di sini.
 batas_gratis_ai,3,Berapa kali satu perangkat boleh meminta soal AI secara gratis.
 jatah_langganan,20,Jumlah pertanyaan AI per bulan untuk pelanggan.

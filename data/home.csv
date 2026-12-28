@@ -1,21 +1,21 @@
 bagian,judul,isi
-hero,Latihan soal yang naik sesuai kemampuan anak,"Untuk SD kelas 1 sampai 6. Bank soal gratis, tanpa daftar, bisa dibuka di HP, tablet, dan laptop."
-langkah,Pilih target,Ayah/Bunda menentukan mau sampai mana. Target awal sudah kami isikan.
-langkah,Asesmen awal,Anak menjawab 3 sampai 5 soal per topik untuk menemukan titik mulainya.
-langkah,Menu belajar,Aplikasi menyusun latihan mingguan dari jarak antara kemampuan dan target.
-langkah,Naik level,Soal bertahap dari mudah ke menantang. Yang belum tepat akan muncul lagi.
-anak,Satu soal per layar,"Huruf besar, gambar jelas, dan soal bisa dibacakan."
-anak,Ada petunjuk saat bingung,Dua petunjuk dan satu contoh sebelum jawabannya dibuka.
-anak,Usahanya dihargai,Tidak ada nilai atau peringkat. Tunas ikut naik tangga bersama anak.
-ortu,Laporan yang mudah dibaca,Lihat topik yang sudah dikuasai dan yang perlu diulang.
-ortu,Bisa dicetak,"Lembar kerja siap cetak, dengan kunci jawaban di halaman terpisah."
-ortu,Ide kegiatan di rumah,"Setiap topik punya saran kegiatan sederhana, tanpa alat khusus."
-dasar,Mengikuti kurikulum,"Topik disusun dari Capaian Pembelajaran resmi, Keputusan Kepala BSKAP No. 046/H/KR/2025."
-dasar,Memakai cara belajar yang teruji,"Bantuan bertahap, naik level setelah mantap, dan pengulangan dengan jarak waktu."
-dasar,Menjaga data anak,Nama dan progres anak hanya tersimpan di perangkat yang dipakai.
-tanya,Apakah gratis?,"Semua bank soal, target, menu belajar, laporan, dan lembar cetak gratis."
-tanya,Apakah harus selalu tersambung internet?,"Tidak. Setelah dibuka sekali, latihan tetap bisa dipakai tanpa internet. Hanya pembuat soal AI yang memerlukan internet."
-tanya,Bisa untuk kakak dan adik?,Bisa. Buat profil untuk setiap anak di halaman Anak. Level dan laporannya terpisah.
-tanya,Anak saya belum lancar membaca. Bagaimana?,Ketuk tombol Bacakan di atas soal. Suaranya mengikuti pengaturan HP. Ayah/Bunda juga bisa membacakannya.
-tanya,Apakah ini pengganti guru atau les?,"Bukan. KELUNA Belajar adalah pendamping belajar di rumah, bukan pengganti guru atau penilaian resmi sekolah."
-tentang,Dari KELUNA Family Learning Center,"KELUNA adalah ekosistem pengembangan diri untuk semua tahap tumbuh manusia. KELUNA Belajar menemani anak dan orang tua belajar di rumah, sedikit demi sedikit."
+hero,Latihan soal yang sesuai dengan kemampuan anak,"KELUNA Belajar menyediakan latihan gratis untuk siswa SD kelas 1 sampai 6. Ayah dan Bunda dapat membukanya di HP, tablet, atau laptop tanpa mendaftar."
+langkah,Pilih target,Ayah/Bunda memilih kemampuan yang ingin dicapai anak. Kami sudah menyiapkan target awalnya.
+langkah,Kerjakan asesmen awal,Anak menjawab 3 sampai 5 soal pada setiap topik agar kita tahu dari level mana ia perlu mulai.
+langkah,Ikuti menu belajar,Aplikasi menyusun jadwal latihan mingguan berdasarkan hasil asesmen dan target anak.
+langkah,Naik level,Anak berlatih dari soal yang mudah ke soal yang lebih menantang. Soal yang belum tepat akan muncul kembali.
+anak,Satu soal dalam satu layar,"Anak dapat berfokus pada satu soal. Hurufnya besar, dan soalnya dapat dibacakan."
+anak,Petunjuk saat anak bingung,Anak mendapat dua petunjuk dan satu contoh sebelum melihat jawabannya.
+anak,Usaha anak dihargai,Aplikasi ini tidak menampilkan nilai atau peringkat. Tunas menemani anak menaiki tangga belajarnya.
+ortu,Laporan yang mudah dipahami,Ayah/Bunda dapat melihat topik yang sudah dikuasai anak dan topik yang masih perlu diulang.
+ortu,Lembar kerja siap cetak,Ayah/Bunda dapat mencetak soal. Kunci jawabannya berada di halaman terpisah.
+ortu,Ide kegiatan di rumah,Setiap topik dilengkapi saran kegiatan sederhana yang memakai barang di rumah.
+dasar,Sesuai dengan kurikulum,Kami menyusun topik berdasarkan Capaian Pembelajaran dalam Keputusan Kepala BSKAP No. 046/H/KR/2025.
+dasar,Berdasarkan psikologi pendidikan,"Anak menerima bantuan secara bertahap, naik level setelah menguasai materi, dan mengulang soal secara berkala."
+dasar,Data anak tersimpan di perangkat,Aplikasi menyimpan nama dan progres anak hanya di perangkat yang Ayah/Bunda gunakan.
+tanya,Apakah KELUNA Belajar gratis?,"Ya. Ayah/Bunda dapat memakai bank soal, target, menu belajar, laporan, dan lembar cetak secara gratis."
+tanya,Apakah aplikasi ini harus selalu terhubung ke internet?,"Tidak. Setelah aplikasi dibuka satu kali, anak dapat berlatih tanpa internet. Hanya pembuat soal AI yang memerlukan internet."
+tanya,Apakah kakak dan adik dapat memakai satu perangkat?,Ya. Ayah/Bunda dapat membuat profil untuk setiap anak di halaman Anak. Setiap profil memiliki level dan laporannya sendiri.
+tanya,Bagaimana jika anak saya belum lancar membaca?,"Ayah/Bunda dapat mengetuk tombol Bacakan di atas soal, atau membacakan soalnya sendiri untuk anak. Suara tombol Bacakan bergantung pada perangkat yang dipakai."
+tanya,Apakah KELUNA Belajar menggantikan guru atau les?,Tidak. KELUNA Belajar mendampingi anak belajar di rumah. Guru dan sekolah tetap memegang peran utama dalam pembelajaran dan penilaian.
+tentang,Tentang KELUNA Family Learning Center,"KELUNA mendampingi setiap orang untuk mengenal dan mengembangkan dirinya, mulai dari masa kanak-kanak hingga dewasa. Melalui KELUNA Belajar, kami menemani anak dan orang tua belajar bersama di rumah."
