@@ -76,9 +76,10 @@ export function susunLembar({ mode, topikId, jumlah, bank, profil }) {
 }
 
 // mode: 'bertahap', 'tes', 'ulangan', atau 'ingat' (hanya soal yang perlu diulang)
-export function buatSesi({ mode, topikId = null, jumlah, bank, profil, hari }) {
+export function buatSesi({ mode, topikId = null, jumlah, bank, profil, hari, ids = [] }) {
   const a = bank.aturan, s = { mode, topikId, jumlah, profilId: profil.id, level: null, set: [], posisi: 0, hasilSet: [], hasil: [], ingat: [], selesai: false };
-  if (mode === 'ingat') s.ingat = jatuhTempo(profil, bank, hari).slice(0, jumlah);
+  if (mode === 'soalAI') { s.set = ids.filter(id => bank.soal[id]); s.jumlah = s.set.length; } // soal baru buatan AI, dikerjakan berurutan
+  else if (mode === 'ingat') s.ingat = jatuhTempo(profil, bank, hari).slice(0, jumlah);
   else {
     const t = bank.topik[topikId];
     if (mode === 'bertahap') {
@@ -114,7 +115,7 @@ export function catat(s, { mandiri }, { bank, profil, hari }) {
   const t = bank.topik[s.topikId];
   if (s.mode === 'tes') return lanjutTes(s, mandiri, t, profil, a);
   if (s.posisi < s.set.length) return null;
-  if (s.mode === 'ulangan') { s.selesai = true; return null; }
+  if (s.mode === 'ulangan' || s.mode === 'soalAI') { s.selesai = true; return null; }
   return tutupSet(s, t, profil, a);
 }
 

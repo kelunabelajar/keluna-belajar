@@ -4,13 +4,19 @@
  *
  * Script Properties yang perlu diisi:
  *   KUNCI_API      kunci API dari Claude Console (wajib)
- *   URL_PETUNJUK   alamat file data/permintaan_ai.txt di web Anda (wajib)
- *   KODE_AKSES     kata sandi sederhana untuk keluarga atau pengguna Anda (sangat disarankan)
+ *   KODE_AKSES     kata sandi yang dibagikan ke orang tua (wajib), misalnya tunas2027
+ *   URL_PETUNJUK   opsional, alamat file permintaan_ai.txt jika web Anda pindah
  *   BATAS_HARIAN   jumlah permintaan paling banyak per hari, bawaan 30
  *   MODEL          bawaan claude-opus-5-6
  */
 const KOLOM = ['kelas', 'fase', 'mapel', 'topik', 'level', 'nama_level', 'arti_level', 'bloom', 'jumlah'];
 
+// Buka alamat Web app di browser untuk memeriksa apakah server sudah siap
+function doGet() {
+  const p = PropertiesService.getScriptProperties();
+  const kurang = ['KUNCI_API', 'KODE_AKSES'].filter(k => !p.getProperty(k));
+  return ContentService.createTextOutput(kurang.length ? 'Belum lengkap. Isi dulu: ' + kurang.join(', ') : 'Server AI KELUNA siap.');
+}
 function doPost(e) {
   try {
     return balas({ teks: buatSoal(JSON.parse(e.postData.contents)) });
@@ -23,7 +29,8 @@ const balas = isi => ContentService.createTextOutput(JSON.stringify(isi)).setMim
 function buatSoal(d) {
   const p = PropertiesService.getScriptProperties();
   const kode = p.getProperty('KODE_AKSES');
-  if (kode && String(d.kode || '') !== kode) throw new Error('Kode akses belum tepat.');
+  if (!kode) throw new Error('Server AI belum selesai diatur.');
+  if (String(d.kode || '') !== kode) throw new Error('Kode akses belum tepat.');
   // Hanya kolom yang dikenal dan pendek yang diterima, supaya server tidak dipakai untuk hal lain
   const isi = {};
   KOLOM.forEach(k => {
@@ -32,10 +39,11 @@ function buatSoal(d) {
     isi[k] = v;
   });
   if (!/^[1-6]$/.test(isi.kelas) || !/^[1-5]$/.test(isi.level)) throw new Error('Kelas atau level tidak dikenal.');
+  isi.catatan = String(d.catatan || isi.topik).replace(/[\r\n{}]/g, ' ').trim().slice(0, 200);
   isi.jumlah = Math.min(5, Math.max(1, Number(isi.jumlah) || 5)); // server Google membatasi waktu tunggu
   pakaiJatah(p);
 
-  const pola = UrlFetchApp.fetch(p.getProperty('URL_PETUNJUK')).getContentText('UTF-8');
+  const pola = UrlFetchApp.fetch(p.getProperty('URL_PETUNJUK') || 'https://kelunabelajar.github.io/keluna-belajar/data/permintaan_ai.txt').getContentText('UTF-8');
   const permintaan = pola.replace(/\{(\w+)\}/g, (semua, k) => (isi[k] === undefined ? semua : String(isi[k])));
   const r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
     method: 'post',

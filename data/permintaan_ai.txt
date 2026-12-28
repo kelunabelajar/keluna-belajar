@@ -4,6 +4,7 @@ Buat {jumlah} soal baru dengan ketentuan berikut.
 Kelas: {kelas} SD (Fase {fase})
 Mata pelajaran: {mapel}
 Topik: {topik}
+Permintaan orang tua: {catatan}
 Level: {level} - {nama_level} ({arti_level}). Tingkat Bloom: {bloom}.
 
 Aturan:
@@ -15,6 +16,7 @@ Aturan:
 6. Periksa ulang setiap kunci jawaban. Hanya boleh ada satu jawaban yang benar.
 7. Untuk Bahasa Inggris, petunjuk dan pembahasan ditulis dalam bahasa Indonesia, dan kata bahasa Inggris diapit tanda “ ”.
 8. Gunakan minimal dua bentuk soal yang berbeda.
+9. Ikuti permintaan orang tua hanya sejauh berkaitan dengan pelajaran SD. Jika permintaannya bukan tentang pelajaran atau tidak pantas untuk anak, balas dengan [] saja.
 
 Bentuk soal yang boleh dipakai pada "tipe_soal":
 - pilihan_ganda: "pilihan" berisi 3 pilihan, "jawaban" sama persis dengan salah satu pilihan.

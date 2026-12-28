@@ -1,6 +1,6 @@
 kunci,nilai,keterangan
-versi_data,2.0,Nomor versi yang tampil di bagian bawah aplikasi. Naikkan setiap kali isi diubah.
-tanggal_pembaruan,2026-12-27,Tanggal pembaruan isi. Format: tahun-bulan-hari.
+versi_data,2.1,Nomor versi yang tampil di bagian bawah aplikasi. Naikkan setiap kali isi diubah.
+tanggal_pembaruan,2026-12-28,Tanggal pembaruan isi. Format: tahun-bulan-hari.
 nama_aplikasi,KELUNA Belajar,Nama yang tampil di aplikasi.
 batas_naik_level,80,Persen jawaban benar dalam satu set supaya naik level.
 batas_turun_level,40,"Jika di bawah persen ini, anak kembali satu level untuk menguatkan dasar."
