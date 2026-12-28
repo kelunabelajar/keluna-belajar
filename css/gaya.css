@@ -153,3 +153,5 @@ dialog{border:0;border-radius:1rem;background:var(--latar);color:var(--tinta);ma
 @media(min-width:640px){.menu-hari li{grid-template-columns:6rem 1fr auto}.jarak-utama{grid-template-columns:24rem 1fr}.target-daftar{display:grid;grid-template-columns:1fr 1fr;gap:0 2rem}.daftar.tiga,.form.dua{grid-template-columns:repeat(3,1fr)}.form.dua{max-width:none;grid-template-columns:repeat(2,1fr)}.prinsip{grid-template-columns:1fr 1fr}.pita-isi{grid-template-columns:1fr 1.100fr;align-items:end}.pita-isi>div{align-self:center;padding-bottom:1.500rem}.lap{grid-template-columns:16rem 1fr}.daftar:not(.tiga){grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}}
 @media(prefers-reduced-motion:no-preference){.maju-isi{transition:width .3s}}
 @media print{@page{size:A4;margin:14mm}.atas,.kaki,nav,.alat-cetak,#kabar{display:none!important}body{padding:0;background:#fff;font-size:12pt}html{font-size:100%!important}.kertas{border:0;margin:0;padding:0;max-width:none}.c-kunci{break-before:page}.kertas h3{break-after:avoid}}
+.home-janji{text-align:center;max-width:42rem;margin:1.250rem auto 0}
+@media(max-width:30rem){.home-angka b{font-size:1.450rem}}

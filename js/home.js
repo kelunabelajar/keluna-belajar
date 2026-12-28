@@ -8,12 +8,13 @@ export function halamanHome({ bank, coba, adaProfil }) {
   const h = b => bank.home.filter(x => x.bagian === b), a = bank.aturan, hero = h('hero')[0] || { judul: a.nama, isi: '' }, tentang = h('tentang')[0];
   // Angka dibulatkan ke bawah dan mengikuti isi bank soal. Soal AI milik perangkat ini tidak dihitung.
   const asli = Object.values(bank.soal).filter(s => !s.id.startsWith('AI-')), bulat = (n, k) => (n < k ? n : `${(Math.floor(n / k) * k).toLocaleString('id-ID')}+`);
-  const nSoal = bulat(asli.length, 100), nTopik = bulat(new Set(asli.map(s => s.topikId)).size, 5), benar = coba === CONTOH.jawaban;
+  const nSoal = bulat(asli.length, 100), nBantuan = bulat(asli.reduce((n, s) => n + !!s.petunjuk_1 + !!s.petunjuk_2 + !!s.pembahasan, 0), 100), benar = coba === CONTOH.jawaban;
   const daftar = b => h(b).map(x => `<li><b>${esc(x.judul)}</b><span>${esc(x.isi)}</span></li>`).join('');
   return `<section class="pita sampul home-sampul"><div class="isi"><div class="sampul-teks"><h1>${esc(hero.judul)}</h1><p>${esc(hero.isi)}</p></div>
   <div class="home-tombol"><a class="tb-besar" href="#ai">${adaProfil ? 'Lanjut belajar' : 'Mulai belajar'}</a><a class="tb-kedua" href="#target">Buat rencana belajar</a></div>${kebun()}</div></section>
   <div class="isi home">
-  <ul class="home-angka"><li><b>${nSoal}</b>soal latihan</li><li><b>${nTopik}</b>topik sesuai kurikulum</li><li><b>${bank.mapel.length}</b>mata pelajaran</li></ul>
+  <ul class="home-angka"><li><b>${nSoal}</b>soal latihan</li><li><b>${nBantuan}</b>petunjuk dan pembahasan</li><li><b>Kelas 1–6</b>dalam satu aplikasi</li></ul>
+  <p class="home-janji">Bank soalnya gratis, tanpa mendaftar, dan tetap dapat dipakai tanpa internet setelah aplikasi dibuka satu kali.</p>
   <section class="home-coba"><div><h2>Coba satu soal</h2><p>Anak akan melihat soal seperti ini. Jika jawabannya belum tepat, ia akan mendapat petunjuk dan dapat mencoba lagi.</p></div>
   <div class="home-hp"><div class="home-buah" aria-label="3 baris berisi 4 stroberi" role="img">${'<div>🍓🍓🍓🍓</div>'.repeat(3)}</div><p class="tanya">${CONTOH.tanya}</p><div class="opsi" role="group" aria-label="Pilihan jawaban">${CONTOH.pilihan.map(o => `<button data-aksi="coba-home" data-n="${o}" class="${coba && benar && o === CONTOH.jawaban ? 'o-tepat' : ''}" aria-pressed="${coba === o}">${o}</button>`).join('')}</div>
   <div aria-live="polite">${coba ? `<div class="hasil ${benar ? 'tepat' : 'belum'}"><p><b>${benar ? 'Tepat! Kamu membaca gambarnya dengan teliti.' : 'Hampir tepat! Coba baca petunjuk ini.'}</b></p><p>${benar ? CONTOH.bahas : CONTOH.petunjuk}</p></div>` : ''}</div></div></section>
