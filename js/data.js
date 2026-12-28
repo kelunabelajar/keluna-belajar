@@ -2,7 +2,7 @@
 import { bacaCSV, pecah } from './csv.js';
 import { periksaBank, faseDari } from './soal.js';
 
-export const NAMA = ['soal', 'topik', 'mapel', 'level', 'pengaturan', 'umpan_balik'];
+export const NAMA = ['soal', 'topik', 'mapel', 'level', 'pengaturan', 'umpan_balik', 'home'];
 const KUNCI = 'tb_salinan_';
 const simpan = (k, v) => { try { localStorage.setItem(KUNCI + k, v); } catch { /* penyimpanan penuh atau ditutup */ } };
 const ambil = k => { try { return localStorage.getItem(KUNCI + k); } catch { return null; } };
@@ -19,7 +19,7 @@ async function teksDari(alamat, batasDetik) {
   } finally { clearTimeout(waktu); }
 }
 // Isi dari internet hanya dipakai jika benar-benar berbentuk tabel yang diharapkan
-const KOLOM = { soal: 'pertanyaan', topik: 'topik', mapel: 'nama', level: 'level', pengaturan: 'kunci', umpan_balik: 'situasi' };
+const KOLOM = { soal: 'pertanyaan', topik: 'topik', mapel: 'nama', level: 'level', pengaturan: 'kunci', umpan_balik: 'situasi', home: 'bagian' };
 function layak(nama, teks) {
   const b = bacaCSV(teks);
   if (!b.length || !(KOLOM[nama] in b[0])) return false;
@@ -87,5 +87,5 @@ export function susunBank(mentah, soalTambahan = []) {
   }
   const umpan = {};
   for (const u of bacaCSV(mentah.umpan_balik)) (umpan[u.situasi] ??= []).push(u.teks);
-  return { aturan, level, mapel, soal, topik, umpan };
+  return { aturan, level, mapel, soal, topik, umpan, home: bacaCSV(mentah.home) };
 }

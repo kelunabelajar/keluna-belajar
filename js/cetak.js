@@ -4,7 +4,7 @@ import { pecah } from './csv.js';
 import { acak } from './mesin.js';
 import { esc, gambarSoal } from './gambar.js';
 
-const HURUF = 'ABCDEFGH', LOGO = '<img class="c-logo" src="ikon/logo-keluna.webp" alt="KELUNA">';
+const HURUF = 'ABCDEFGH', LOGO = '<img class="c-logo" src="ikon/logo-pohon-keluna.webp" alt="KELUNA">';
 function isiSoal(s) {
   const b = bentuk(s);
   if (b === 'pilih') {
