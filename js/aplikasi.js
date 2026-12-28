@@ -390,18 +390,20 @@ let plus = { pesan: '', kode: '', sibuk: false };
 const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
 function tombolBayar(paket, harga, tautan, kelas) {
   const a = bank.aturan, teks = `Halo KELUNA, saya ingin berlangganan ${a.namaPlus} ${paket} (${rupiah(harga)}).`;
-  const ke = tautan || (a.wa ? `https://wa.me/${a.wa}?text=${encodeURIComponent(teks)}` : 'https://www.instagram.com/keluna.flc/');
-  return `<a class="${kelas} tautan" href="${esc(ke)}" target="_blank" rel="noopener">Pilih ${paket}</a>`;
+  const surat = `mailto:${a.email}?subject=${encodeURIComponent(`Langganan ${a.namaPlus} ${paket}`)}&body=${encodeURIComponent(teks)}`;
+  const ke = tautan || (a.wa ? `https://wa.me/${a.wa}?text=${encodeURIComponent(teks)}` : a.email ? surat : 'https://www.instagram.com/keluna.flc/');
+  return `<a class="${kelas} tautan" href="${esc(ke)}" ${ke.startsWith('mailto:') ? '' : 'target="_blank" rel="noopener"'}>Pilih ${paket}</a>`;
 }
 function halamanLangganan() {
   const a = bank.aturan, j = jatahKini(), aktif = db.kodeAI && j.jenis === 'langganan' && j.sampai >= M.hariIni(), hemat = Math.round(100 - (100 * a.hargaTahun) / (12 * a.hargaBulan));
-  const cara = a.bayarBulan || a.bayarTahun ? 'Bayar lewat tautan pembayaran.' : a.wa ? 'Kirim pesan lewat WhatsApp, lalu bayar sesuai petunjuk KELUNA.' : 'Kirim pesan ke Instagram @keluna.flc, lalu bayar sesuai petunjuk KELUNA.';
+  const cara = a.bayarBulan || a.bayarTahun ? 'Bayar lewat tautan pembayaran.' : a.wa ? 'Kirim pesan lewat WhatsApp, lalu bayar sesuai petunjuk KELUNA.' : a.email ? `Kirim email ke <b>${esc(a.email)}</b> dan sebutkan paketnya, lalu bayar sesuai petunjuk KELUNA.` : 'Kirim pesan ke Instagram @keluna.flc, lalu bayar sesuai petunjuk KELUNA.';
   if (!a.alamatAI) return `<section class="pita"><div class="isi"><h1>${esc(a.namaPlus)} segera hadir</h1><p>Pembuat soal AI langsung sedang disiapkan. Belum ada yang perlu dibayar.</p></div></section><div class="isi"><p>Bank soal, target, menu belajar, laporan, dan lembar cetak bisa dipakai gratis sekarang.</p><a class="tb-utama tautan" href="#beranda">Mulai latihan</a></div>`;
   return `<section class="pita"><div class="isi"><h1>${aktif ? `${esc(a.namaPlus)} Ayah/Bunda` : `Buat soal sesuai kebutuhan anak dengan ${esc(a.namaPlus)}`}</h1><p>${aktif ? `Sisa <b>${j.sisa} dari ${j.batas}</b> pertanyaan bulan ini. Berlaku sampai <b>${esc(tgl(j.sampai))}</b>.` : `${a.jatahPlus} pertanyaan AI setiap bulan, sampai 10 soal per pertanyaan. Untuk semua anak di perangkat ini.`}</p></div></section>
   <div class="isi">${plus.pesan ? `<p class="kotak-info" role="status">${esc(plus.pesan)}</p>` : ''}
   <div class="paket"><section><h2>1 bulan</h2><p class="harga">${rupiah(a.hargaBulan)}</p><p>${a.jatahPlus} pertanyaan, sampai ${a.jatahPlus * 10} soal baru.</p>${tombolBayar('1 bulan', a.hargaBulan, a.bayarBulan, 'tb-garis')}</section>
   <section class="unggul"><h2>1 tahun</h2><p class="harga">${rupiah(a.hargaTahun)}</p><p>${a.jatahPlus} pertanyaan setiap bulan selama 12 bulan. Setara ${rupiah(Math.round(a.hargaTahun / 12 / 100) * 100)} per bulan${hemat > 0 ? `, hemat ${hemat}%` : ''}.</p>${tombolBayar('1 tahun', a.hargaTahun, a.bayarTahun, 'tb-utama')}</section></div>
   <section><h2>Cara berlangganan</h2><ol><li>Pilih paket di atas.</li><li>${cara}</li><li>Masukkan kode yang dikirim KELUNA di bawah ini.</li></ol>
+  ${!a.wa && !a.bayarBulan && a.email ? '<button class="tb-teks" data-aksi="salin-email">Salin alamat email</button>' : ''}
   <form id="form-kode" class="form"><label>Kode langganan<input id="kode-langganan" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="KLN-XXXX-XXXX" value="${esc(plus.kode)}" required></label><button class="tb-utama" ${plus.sibuk ? 'disabled' : ''}>${plus.sibuk ? 'Memeriksa...' : aktif ? 'Ganti kode' : 'Aktifkan'}</button></form></section>
   <section><h2>Yang tetap gratis</h2><p>Semua bank soal, target, asesmen awal, menu belajar, laporan, dan lembar cetak. Anak tetap bisa berlatih tanpa berlangganan.</p><h2>Yang perlu diketahui</h2><ul><li>Tidak diperpanjang otomatis. Setelah masa berlaku habis, tidak ada tagihan lagi.</li><li>Jatah yang tidak terpakai tidak dipindahkan ke bulan berikutnya.</li><li>Jika AI gagal membuat soal, jatah tidak berkurang.</li><li>AI bisa keliru. Baca dulu soalnya sebelum diberikan ke anak.</li></ul></section></div>`;
 }
@@ -514,6 +516,7 @@ async function aksi(a, n, m) {
     case 'impor-teks': return impor($('#teks-progres').value);
     case 'ai-hapus': db.soalAI = db.soalAI.filter(s => s.id !== n); simpan(); bangunBank(); return gambar();
     case 'pasang': pasang.prompt(); await pasang.userChoice; pasang = null; return gambar();
+    case 'salin-email': return salin(bank.aturan.email, 'Alamat email sudah disalin.');
     case 'contoh-cari': aiForm.cari = n; return cariSoal();
     case 'pilih-topik': { const t = bank.topik[n]; Object.assign(pilih, { kelas: t.kelas, mapel: t.mapel, topikId: n, mode: 'bertahap' }); return menuju('beranda'); }
     default: if (a.startsWith('ai-')) return aksiAI(a, n);
