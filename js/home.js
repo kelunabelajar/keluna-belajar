@@ -6,7 +6,9 @@ const CONTOH = { tanya: 'Gambar ini menunjukkan ...', pilihan: ['3 + 4', '3 × 4
 
 export function halamanHome({ bank, coba, adaProfil }) {
   const h = b => bank.home.filter(x => x.bagian === b), a = bank.aturan, hero = h('hero')[0] || { judul: a.nama, isi: '' }, tentang = h('tentang')[0];
-  const nSoal = Object.keys(bank.soal).length, nTopik = Object.keys(bank.topik).length, benar = coba === CONTOH.jawaban;
+  // Angka dibulatkan ke bawah dan mengikuti isi bank soal. Soal AI milik perangkat ini tidak dihitung.
+  const asli = Object.values(bank.soal).filter(s => !s.id.startsWith('AI-')), bulat = (n, k) => (n < k ? n : `${(Math.floor(n / k) * k).toLocaleString('id-ID')}+`);
+  const nSoal = bulat(asli.length, 100), nTopik = bulat(new Set(asli.map(s => s.topikId)).size, 5), benar = coba === CONTOH.jawaban;
   const daftar = b => h(b).map(x => `<li><b>${esc(x.judul)}</b><span>${esc(x.isi)}</span></li>`).join('');
   return `<section class="pita sampul home-sampul"><div class="isi"><div class="sampul-teks"><h1>${esc(hero.judul)}</h1><p>${esc(hero.isi)}</p></div>
   <div class="home-tombol"><a class="tb-besar" href="#ai">${adaProfil ? 'Lanjut belajar' : 'Mulai belajar'}</a><a class="tb-kedua" href="#target">Buat rencana belajar</a></div>${kebun()}</div></section>
