@@ -98,6 +98,12 @@ test('balasan AI diperiksa; yang salah ditandai', () => {
   const baik = { tipe_soal: 'pilihan_ganda', pertanyaan: 'Mana?', pilihan: ['a', 'b'], jawaban: 'a', petunjuk_1: 'x', petunjuk_2: 'y', pembahasan: 'z' };
   const h = bacaBalasanAI('Ini soalnya:\n```json\n' + JSON.stringify([baik, { ...baik, jawaban: 'c' }]) + '\n```', dasar);
   assert.equal(h.length, 2); assert.equal(h[0].masalah.length, 0); assert.ok(h[1].masalah.length);
-  const b2 = susunBank(mentah, [h[0].soal]); assert.equal(b2.topik[mtk4.id].perLevel[2].length, 11);
+  const b2 = susunBank(mentah, [h[0].soal]); assert.equal(b2.topik[mtk4.id].perLevel[2].length, mtk4.perLevel[2].length + 1);
   assert.throws(() => bacaBalasanAI('maaf', dasar));
+});
+test('jawaban soal benar/salah seimbang di setiap mapel, supaya tidak bisa ditebak', () => {
+  for (const m of bank.mapel) {
+    const j = Object.values(bank.soal).filter(s => s.mapel === m.nama && s.tipe_soal === 'benar_salah').map(s => s.jawaban), benar = j.filter(x => x === 'Benar').length / j.length;
+    assert.ok(benar >= 0.35 && benar <= 0.65, `${m.nama}: ${Math.round(benar * 100)}% Benar`);
+  }
 });
