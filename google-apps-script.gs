@@ -107,23 +107,26 @@ function status_(d) {
   const p = pelanggan_(String(d.kode || '').trim());
   return { jenis: 'langganan', sisa: Math.max(0, p.batas - p.dipakai), batas: p.batas, sampai: p.sampai };
 }
-// Memotong satu jatah lebih dulu, lalu dikembalikan jika AI gagal menjawab
-function pakaiJatah_(d) {
+// Memotong jatah lebih dulu (n pertanyaan), lalu dikembalikan sebagian atau semuanya jika AI gagal menjawab
+function pakaiJatah_(d, perlu) {
   const kode = String(d.kode || '').trim();
   return dikunci_(() => {
     const p = props_(), hari = tanggal_(new Date());
     const hitung = (nama, batas) => {
       const x = (p.getProperty(nama) || '').split('|'), n = x[0] === hari ? Number(x[1]) : 0;
-      if (n >= batas) throw tolak_('Pembuat soal AI sedang penuh untuk hari ini. Coba lagi besok, ya.', 'penuh');
-      return () => p.setProperty(nama, hari + '|' + (n + 1));
+      if (n + perlu > batas) throw tolak_('Pembuat soal AI sedang penuh untuk hari ini. Coba lagi besok, ya.', 'penuh');
+      return () => p.setProperty(nama, hari + '|' + (n + perlu));
     };
+    const cukup = sisa => { if (sisa < perlu) throw tolak_('Sisa pertanyaan tinggal ' + sisa + ', cukup untuk ' + sisa * 10 + ' soal. Pilih jumlah soal yang lebih sedikit.', 'kurang', sisa); };
+    const pengembali = c => n => dikunci_(() => { c.setValue(Math.max(0, Number(c.getValue()) - n)); });
     const catatTotal = hitung('TOTAL_HARI', Number(p.getProperty('BATAS_HARIAN') || 150));
     if (kode) {
       const l = pelanggan_(kode);
       if (l.dipakai >= l.batas) throw tolak_('Jatah bulan ini sudah habis. Jatah baru tersedia bulan depan.', 'habis_langganan', 0);
-      l.s.getRange(l.r, 5, 1, 2).setValues([[l.bulan, l.dipakai + 1]]);
+      cukup(l.batas - l.dipakai);
+      l.s.getRange(l.r, 5, 1, 2).setValues([[l.bulan, l.dipakai + perlu]]);
       catatTotal();
-      return { jenis: 'langganan', sisa: l.batas - l.dipakai - 1, batas: l.batas, sampai: l.sampai, kembalikan: () => dikunci_(() => { const c = l.s.getRange(l.r, 6); c.setValue(Math.max(0, Number(c.getValue()) - 1)); }) };
+      return { jenis: 'langganan', sisa: l.batas - l.dipakai - perlu, batas: l.batas, sampai: l.sampai, kembalikan: pengembali(l.s.getRange(l.r, 6)) };
     }
     const id = String(d.perangkat || '');
     if (!/^[a-z0-9-]{16,40}$/.test(id)) throw new Error('Perangkat tidak dikenali. Muat ulang aplikasi, lalu coba lagi.');
@@ -131,10 +134,11 @@ function pakaiJatah_(d) {
     let r = cariBaris_(s, id);
     const dipakai = r ? Number(s.getRange(r, 2).getValue()) || 0 : 0;
     if (dipakai >= batas) throw tolak_('Pertanyaan gratis sudah terpakai semua.', 'habis_gratis', 0);
+    cukup(batas - dipakai);
     const catatGratis = hitung('GRATIS_HARI', Number(p.getProperty('BATAS_GRATIS_HARIAN') || 30));
-    if (r) s.getRange(r, 2, 1, 2).setValues([[dipakai + 1, hari]]); else { s.appendRow([id, 1, hari]); r = s.getLastRow(); }
+    if (r) s.getRange(r, 2, 1, 2).setValues([[dipakai + perlu, hari]]); else { s.appendRow([id, perlu, hari]); r = s.getLastRow(); }
     catatGratis(); catatTotal();
-    return { jenis: 'gratis', sisa: batas - dipakai - 1, batas, kembalikan: () => dikunci_(() => { const c = s.getRange(r, 2); c.setValue(Math.max(0, Number(c.getValue()) - 1)); }) };
+    return { jenis: 'gratis', sisa: batas - dipakai - perlu, batas, kembalikan: pengembali(s.getRange(r, 2)) };
   });
 }
 
@@ -145,29 +149,34 @@ function layani_(d) {
   KOLOM.forEach(k => { isi[k] = rapi(d[k], 100); if (!isi[k]) throw new Error('Pilihan soal belum lengkap.'); });
   if (!/^[1-6]$/.test(isi.kelas) || !/^[1-5]$/.test(isi.level)) throw new Error('Kelas atau level tidak dikenal.');
   isi.catatan = rapi(d.catatan, 200) || isi.topik;
-  const jumlah = Math.min(10, Math.max(1, Math.floor(Number(d.jumlah)) || 5));
+  const jumlah = Math.min(30, Math.max(1, Math.floor(Number(d.jumlah)) || 5)), perlu = Math.ceil(jumlah / 10); // 1 pertanyaan = sampai 10 soal
   if (kesiapan_() !== 'Server AI KELUNA siap.') throw new Error('Server AI belum selesai diatur.');
 
-  const jatah = pakaiJatah_(d);
+  const jatah = pakaiJatah_(d, perlu);
   try {
     const soal = mintaAI_(isi, jumlah);
     if (!soal.length) throw tolak_('Permintaan ini belum bisa dibuatkan soal. Coba tulis nama pelajaran atau topiknya.', 'tidak_cocok');
+    const lebih = perlu - Math.ceil(soal.length / 10); // soal yang jadi lebih sedikit, jatahnya dikembalikan
+    if (lebih > 0) { jatah.kembalikan(lebih); jatah.sisa += lebih; }
     return { teks: JSON.stringify(soal), jenis: jatah.jenis, sisa: jatah.sisa, batas: jatah.batas, sampai: jatah.sampai };
   } catch (err) {
-    jatah.kembalikan();
-    err.sisa = jatah.sisa + 1;
+    jatah.kembalikan(perlu);
+    err.sisa = jatah.sisa + perlu;
     throw err;
   }
 }
-// 10 soal dibuat sebagai dua permintaan bersamaan, supaya tidak melewati batas waktu Google
+// Soal dibuat per 5 dalam beberapa permintaan bersamaan, supaya tidak melewati batas waktu Google.
+// Setiap bagian mendapat tema sendiri supaya soalnya tidak berulang.
+const TEMA = ['rumah dan keluarga', 'sekolah dan teman', 'pasar dan makanan', 'hewan, tumbuhan, dan alam', 'permainan dan olahraga', 'perjalanan dan pekerjaan'];
 function mintaAI_(isi, jumlah) {
   const p = props_(), model = p.getProperty('MODEL') || 'claude-opus-5-6';
   const pola = UrlFetchApp.fetch(SITUS + 'data/permintaan_ai.txt').getContentText('UTF-8');
-  const bagian = jumlah > 5 ? [5, jumlah - 5] : [jumlah];
+  const bagian = [];
+  for (let sisa = jumlah; sisa > 0; sisa -= 5) bagian.push(Math.min(5, sisa));
   const kirim = bagian.map((n, i) => {
     const data = Object.assign({}, isi, { jumlah: n });
     let teks = pola.replace(/\{(\w+)\}/g, (semua, k) => (data[k] === undefined ? semua : String(data[k])));
-    if (bagian.length > 1) teks += '\n\nIni bagian ' + (i + 1) + ' dari 2. ' + (i ? 'Pakai cerita, benda, dan angka yang tidak umum supaya berbeda dari bagian 1.' : 'Pakai cerita dan benda yang paling umum.');
+    if (bagian.length > 1) teks += '\n\nIni bagian ' + (i + 1) + ' dari ' + bagian.length + '. Supaya berbeda dari bagian lain, utamakan cerita dan contoh tentang ' + TEMA[i] + ', selama cocok dengan topiknya.';
     const badan = { model, max_tokens: 16000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: teks }] };
     const kepala = { 'x-api-key': p.getProperty('KUNCI_API'), 'anthropic-version': '2026-10-21' };
     if (!/haiku/.test(model)) { badan.fallbacks = 'default'; kepala['anthropic-beta'] = 'server-side-fallback-2026-07-01'; } // jika ditolak, dicoba di model lain
@@ -175,7 +184,11 @@ function mintaAI_(isi, jumlah) {
   });
   const hasil = UrlFetchApp.fetchAll(kirim).map(bacaJawaban_), jadi = hasil.filter(h => h.soal);
   if (!jadi.length) throw hasil[0].galat;
-  return jadi.reduce((a, h) => a.concat(h.soal), []);
+  const ada = {};
+  return jadi.reduce((a, h) => a.concat(h.soal), []).filter(s => {
+    const k = (String(s && s.cerita) + '|' + String(s && s.pertanyaan) + '|' + String(s && s.jawaban)).toLowerCase();
+    return ada[k] ? false : (ada[k] = true);
+  });
 }
 function bacaJawaban_(r) {
   const status = r.getResponseCode(), gagal = pesan => ({ galat: new Error(pesan) });

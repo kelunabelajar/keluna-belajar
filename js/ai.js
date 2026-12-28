@@ -1,6 +1,10 @@
 // Pembuat soal dengan AI (opsional). Tidak ada kunci API di sini, dan data anak tidak pernah dikirim.
 import { validasiSoal, faseDari } from './soal.js';
 
+// Satu pertanyaan menghasilkan sampai 10 soal. Hitungan yang sama dipakai di server.
+export const JUMLAH_SOAL = [3, 5, 10, 20, 30];
+export const jatahPerlu = jumlah => Math.ceil(jumlah / 10);
+
 let pola = null;
 export async function siapkanPola() {
   if (pola) return pola;

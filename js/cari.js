@@ -13,7 +13,7 @@ export function tafsir(teks, bank) {
   const k = t.match(/\b(?:kelas|kls|kl)\s*([1-6]|satu|dua|tiga|empat|lima|enam)\b/);
   if (k) hasil.kelas = ANGKA[k[1]] || +k[1];
   const j = t.match(/\b(\d{1,2})\s*(?:buah\s*)?soal\b/);
-  if (j) hasil.jumlah = [3, 5, 10].find(n => n >= +j[1]) || 10;
+  if (j) hasil.jumlah = [3, 5, 10, 20, 30].find(n => n >= +j[1]) || 30;
   const l = bank.level.find(x => adaKata(t, x.nama)) || (/\b(mudah|gampang)\b/.test(t) ? bank.level[0] : /\b(sulit|susah|hots)\b/.test(t) ? bank.level.find(x => x.level === 4) : null);
   if (l) hasil.level = l.level;
   // Mapel: kata kunci terpanjang yang cocok paling dipercaya
